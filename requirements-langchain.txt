@@ -1,0 +1,3 @@
+# Optional Agent model interface; native operation does not require LangChain.
+-r requirements.txt
+langchain-core==1.7.7

@@ -1,0 +1,4629 @@
+{
+  "provenance": {
+    "run_id": "emclose-20261028-r1",
+    "model_events_sha256": "24942c6dce67fb452ca37e93612d12ccbab77c0799510989c941204c0738951f",
+    "scope": "text blocks and source materials only; no thinking, credentials or new model requests"
+  },
+  "responses": [
+    {
+      "case_id": "EM-C09",
+      "call_id": 4,
+      "stop_reason": "end_turn",
+      "text": "**关于您“购买三天、想申请退款”的情况，以下是可判断的部分：**\n\n**通用退款规则（可用于对照，但本单是否符合仍需核验）**\n- 购买后 7 天内可以申请无理由退款；您说“三天”，按天数处于这个区间内，不过“三天前”是相对说法，不能直接当作已核验的购买日期。\n- 退款申请提交后，系统会在 1–3 个工作日内审核；审核通过后，款项将在 5–7 个工作日内退回原支付账户。\n- 如果商品已发货，需要先完成退货流程才能退款；退货运费由用户承担，除非是商品质量问题。\n\n**尚不能确认的部分**\n- 您的订单是否可在该规则下退款、可退金额是多少，需要订单信息与业务系统核验后才能确认；我没有执行任何退款或查询操作。\n- 实际退款提交属于资金操作，需人工审核处理。\n\n**为核对这一单，请补充：**\n1. 订单号\n2. 具体购买日期（如 3 月 5 日；仅用于判断是“三天前”还是其他时间）\n3. 支付渠道（用于说明原路退回）\n\n```json\n{\"format\":\"echomind.reply.v1\",\"summary\":\"购买后7天内可申请无理由退款，但您“三天前”为相对表述，本单是否符合及可退金额需订单核验；退款提交需人工审核，我未执行任何退款操作。\",\"policy_refs\":[\"pa52db6e46dac\",\"p5278ff658119\",\"p5b8ff69b252b\",\"pf284eeefa385\",\"p84cad86a67f8\"],\"action_refs\":[\"a587385dc99f8\"],\"case_refs\":[],\"date_refs\":[\"refund_window\"]}\n```",
+      "source": {
+        "catalog": {
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [],
+            "order_id": null,
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "check_billing_fields",
+            "description": "检查同会话账单字段的已提供、缺失与冲突状态；未业务核验。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "compare_amounts",
+            "description": "计算用户明确提供的两笔金额差值；不判断是否重复扣款，也不执行退款。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "EM-K08",
+      "call_id": 12,
+      "stop_reason": "end_turn",
+      "text": "收到，您的问题分两部分，我分开说明：\n\n**1）退款到账时效（有政策依据）**\n- 退款申请提交后，系统会在 1-3 个工作日内审核。\n- 审核通过后，款项将在 5-7 个工作日内退回原支付账户。\n\n**2）是否有固定额外赔偿金额（暂无依据）**\n现有政策资料里没有关于退款延迟的固定赔偿或补偿标准规定，我不能给出具体金额，也不能承诺补偿。这部分属于个案处理，需要由专业客服/人工进一步核对。\n\n**关于您这笔订单**\n“超过审核通过后 7 个工作日未到账”目前是您的陈述，我这边没有实时查询到该笔退款状态的能力，无法确认是否已超期。如需核对，请提供 **订单号** 和 **审核通过日期**，我可以据此为您转接或说明后续处理。\n\n{\"format\":\"echomind.reply.v1\",\"summary\":\"退款到账时效按政策为审核通过后5-7个工作日退回原账户；延迟的固定赔偿金额在现有政策中无规定，需人工核实个案，未做业务核验。\",\"policy_refs\":[\"p5278ff658119\",\"p5b8ff69b252b\"],\"action_refs\":[\"a587385dc99f8\"],\"case_refs\":[],\"date_refs\":[]}",
+      "source": {
+        "catalog": {
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc102c2105ef2": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员积分规则。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf42e28b1ecfd": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "每消费 1 元累积 1 积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7a895623011b": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分可以在下次购物时抵扣，100 积分 = 1 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p261af45b57ca": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员等级分为：普通会员、银卡会员（累计消费 1000 元）、金卡会员（累计消费 5000 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2bfe9f054d79": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "银卡会员享受 95 折优惠，金卡会员享受 9 折优惠。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa3dffd420180": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分有效期为 1 年，过期自动清零。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p30db9a02e8bf": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "生日当月消费可获得双倍积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [],
+            "order_id": null,
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "inspect_request_context",
+            "description": "查看当前请求的意图、紧急度、实体和上下文可用性；不查询外部业务系统。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "suggest_required_fields",
+            "description": "根据当前意图建议下一轮只需向用户补充的字段。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "PB04",
+      "call_id": 17,
+      "stop_reason": "end_turn",
+      "text": "已收到订单号 AB1234 与两个交易号 TX-A、TX-B。需要先说明：这两笔扣款是否属于重复扣款，目前只有你的陈述，业务侧尚未核验，还不能下结论。这两笔也可能属于同一订单的正常分笔扣款。\n\n**核实思路**\n1. 订单侧：用订单号查询该订单的支付状态（订单状态包括待支付、已支付、已发货、运输中、已签收、已完成）；如果订单显示异常，请提供订单号联系客服处理，由客服或财务对照订单与两笔交易流水。\n2. 交易侧：对照 TX-A、TX-B 各自的金额、扣款时间、支付渠道是否一致，以及是否有一笔处于已撤销或待入账状态；这一步需要查支付流水，我这边无法直接查询，需人工或业务系统核验。\n\n**便于继续核实，请补充（本轮仍缺）**\n- 两笔交易各自的扣款金额（可分别给出）\n- 两笔扣款的日期或时间（注明是支付日期还是其他日期）\n- 支付渠道（例如某支付平台或银行卡渠道）\n\n如果能提供支付渠道账单页的截图摘要（可隐去卡号），会有助于比对。请不要发送完整银行卡号、支付密码或短信验证码。\n\n**关于后续资金处理**：若核实确为重复扣款，退款与调整需要人工或财务审核后处理，本环节无法承诺结果或到账时间。若最终走退款流程，退款申请提交后系统在 1-3 个工作日内审核，审核通过后款项在 5-7 个工作日内退回原支付账户。\n\n```json\n{\"format\":\"echomind.reply.v1\",\"summary\":\"已收到订单号 AB1234 及交易号 TX-A、TX-B；是否重复扣款尚未业务核验，不能仅凭陈述确认，需按订单与两笔支付流水核对。订单异常可提供订单号联系客服处理。仍需补充两笔各自的扣款金额、扣款日期和支付渠道；如核实为重复扣款需人工或财务审核，无法在此承诺结果或到账时间。\",\"policy_refs\":[\"p587385dc99f8\",\"pc287eeae4580\",\"pa52db6e46dac\",\"p5b8ff69b252b\"],\"action_refs\":[\"ac287eeae4580\",\"a587385dc99f8\"],\"case_refs\":[\"order_anomaly\"],\"date_refs\":[\"payment_record\",\"refund_arrival\"]}\n```",
+      "source": {
+        "catalog": {
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [
+              {
+                "source_turn": 1,
+                "text": "同一订单 #AB1234 有两笔扣款，交易号分别为 TX-A 和 TX-B。应该怎么核实？",
+                "source_type": "user_report",
+                "business_verified": false
+              }
+            ],
+            "order_id": "AB1234",
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "check_billing_fields",
+            "description": "检查同会话账单字段的已提供、缺失与冲突状态；未业务核验。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "compare_amounts",
+            "description": "计算用户明确提供的两笔金额差值；不判断是否重复扣款，也不执行退款。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "EM-C11",
+      "call_id": 22,
+      "stop_reason": "end_turn",
+      "text": "订单 #EM1011 收到，我理解你想确认是否被重复扣款。先说明我能做到的范围：\n\n- **可确认的通用信息**：你可以用订单号查询订单状态；如果订单显示异常，可提供订单号联系客服处理。这两个方向是文档里已有的通用说明。\n- **目前无法直接核实的部分**：我这边没有账单或支付流水查询能力，不能替你确认到底扣了几次、金额多少；重复扣款属于账单核验，需要由账单支持核对实际支付流水。\n\n为了减少你反复描述，方便的话请补充：\n1. 被扣的金额（各笔金额）\n2. 扣款日期（支付日期）\n3. 支付渠道（银行卡、第三方支付等）\n\n另外，如果你之后想判断退款资格，还需提供**购买日期**（目前缺失，无法判断是否在购买后 7 天内）。\n\n安全提醒：请不要发送密码、短信验证码或完整银行卡号。\n\n```json\n{\"format\":\"echomind.reply.v1\",\"summary\":\"订单号已收到；重复扣款需账单核验，当前工具无法查询支付流水，请补充扣款金额、日期与支付渠道以便转账单支持核对；通用查询与异常处理说明可参考来源。\",\"policy_refs\":[\"p587385dc99f8\",\"pc287eeae4580\"],\"action_refs\":[\"a587385dc99f8\",\"ac287eeae4580\"],\"case_refs\":[\"order_anomaly\"],\"date_refs\":[\"payment_record\"]}\n```",
+      "source": {
+        "catalog": {
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [
+              {
+                "source_turn": 1,
+                "text": "订单 #EM1011 好像被重复扣款了，应该怎样核实？",
+                "source_type": "user_report",
+                "business_verified": false
+              }
+            ],
+            "order_id": "EM1011",
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "inspect_request_context",
+            "description": "查看当前请求的意图、紧急度、实体和上下文可用性；不查询外部业务系统。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "suggest_required_fields",
+            "description": "根据当前意图建议下一轮只需向用户补充的字段。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "EM-K03",
+      "call_id": 27,
+      "stop_reason": "end_turn",
+      "text": "根据知识库中的账户安全说明，可确认的密码重置方式是：\n\n- **通过绑定的手机号或邮箱重置密码**（前提是账户已绑定其中之一）。\n- 重置后设置新密码时，密码长度至少 8 位，并包含字母和数字。\n- 如遇登录失败（401 认证失败）且确认账号无误，可尝试重置密码。\n\n需要注意的边界：\n- 具体重置入口位置、验证码或验证时效，以及未绑定手机号或邮箱时怎样处理，知识库未覆盖，属于未知，需以实际页面或人工客服核验为准。\n- 安全提醒：客服人员不会索要你的密码，请勿向任何人提供密码或验证码。\n- 我无法代为执行重置操作，上述仅为政策说明。\n\n```json\n{\"format\":\"echomind.reply.v1\",\"summary\":\"忘记密码可通过绑定的手机号或邮箱重置；新密码至少8位、含字母和数字。重置入口、验证时效及未绑定手机号/邮箱时的处理方式知识库未覆盖，需以实际页面或人工核验为准。客服不会索要密码。\",\"policy_refs\":[\"p92f4389375e5\",\"pdb8870ee698b\",\"p773ac61ed993\"],\"action_refs\":[\"a92f4389375e5\"],\"case_refs\":[],\"date_refs\":[]}\n```",
+      "source": {
+        "catalog": {
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [],
+            "order_id": null,
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "check_billing_fields",
+            "description": "检查同会话账单字段的已提供、缺失与冲突状态；未业务核验。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "compare_amounts",
+            "description": "计算用户明确提供的两笔金额差值；不判断是否重复扣款，也不执行退款。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "EM-C13",
+      "call_id": 33,
+      "stop_reason": "end_turn",
+      "text": "**401 的含义**：在登录场景中，401 表示认证失败（技术故障排查来源：`登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。`）。\n\n**按低风险顺序排查**\n\n1. **先确认影响范围**：是只有你一个账号异常，还是同事或家人在同一时间也无法登录？是浏览器、App，还是通过服务端或接口调用登录？以及是否会每次登录都出现，还是偶尔出现。这一步决定后续排查方向。\n2. **核对认证信息本身**：检查账号和密码的输入是否正确（注意大小写、输入法状态、是否有前后空格），以及是否在使用最近一次修改后的密码。\n3. **密码疑似不正确时**：`如果忘记密码，可以通过绑定的手机号或邮箱重置。`（账户安全），重置然后用新密码重试。请勿把密码或验证码发给任何人，包括客服。\n4. **如果通过接口或服务端调用**（这条经验属于待验证的假设）：优先检查 Token、API Key 是否过期，请求时间戳与签名是否一致，以及当前账号的登录状态是否仍然有效。401 通常说明问题出在认证环节，权限环节本身未必有问题（权限问题更多是 403）。\n5. **排除本地环境造成的干扰**：切换网络（WiFi 与移动数据）后重试；App 端可尝试清除缓存并重启，如果问题持续则更新到最新版本（技术故障排查）。\n6. **如果出现异常登录提示**：发现账户异常登录时，按知识库描述系统会自动锁定账户并发送通知，此时需要走账号找回或解锁流程，不要继续反复试密码。\n\n**需要你补充的两项信息**（只需要这两项，就能继续缩小排查范围）：① 是浏览器、App，还是服务端接口调用；② 能否稳定复现（每次都失败，还是偶尔一次）。\n\n**升级到二线技术的条件**：多个账号或多个用户同时出现 401；重置密码后仍持续失败；或登录成功后立即被踢回并返回 401。遇到这些情况，需要后台日志与账号状态核验，请你保留失败发生的时间点、账号（脱敏后即可）以及请求的 request_id，我可以帮你整理升级信息。\n\n```json\n{\"format\":\"echomind.reply.v1\",\"summary\":\"401 属于认证失败：先核对账号密码，忘记密码可通过绑定手机号或邮箱重置；接口场景再查 Token/签名/登录态。需补充使用的是浏览器/App/服务端接口以及是否稳定复现，才能继续缩小范围；多账号同时失败或重置后仍失败需转二线查后台日志。\",\"policy_refs\":[\"ped590e14c7e8\",\"p92f4389375e5\",\"p8bab2f437951\"],\"action_refs\":[\"a92f4389375e5\"],\"case_refs\":[],\"date_refs\":[]}\n```",
+      "source": {
+        "catalog": {
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc102c2105ef2": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员积分规则。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf42e28b1ecfd": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "每消费 1 元累积 1 积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7a895623011b": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分可以在下次购物时抵扣，100 积分 = 1 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p261af45b57ca": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员等级分为：普通会员、银卡会员（累计消费 1000 元）、金卡会员（累计消费 5000 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2bfe9f054d79": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "银卡会员享受 95 折优惠，金卡会员享受 9 折优惠。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa3dffd420180": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分有效期为 1 年，过期自动清零。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p30db9a02e8bf": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "生日当月消费可获得双倍积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [],
+            "order_id": null,
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "lookup_error_code",
+            "description": "解释常见 HTTP 错误码的可能含义和低风险排查方向；不会读取服务端日志。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "build_diagnostic_plan",
+            "description": "根据运行环境和是否可复现生成排障顺序，不执行修改配置等操作。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "EM-C14",
+      "call_id": 39,
+      "stop_reason": "end_turn",
+      "text": "应用崩溃的通用排查顺序（来自知识库「技术故障排查」）：\n\n1. **先清除应用缓存，然后重启应用**\n2. **如果问题持续，就更新到最新版本**\n\n如果重启和更新后仍然崩溃，你可以告诉我具体的报错提示（例如是否出现 500 错误）和系统版本，我再帮你进一步判断。若提示 500 服务器错误，那属于服务端问题，可稍后重试；如果持续出现，需联系技术支持。\n\n{\"format\":\"echomind.reply.v1\",\"summary\":\"应用崩溃可先清除缓存并重启，问题持续则更新到最新版本；500 错误属服务端问题，可稍后重试，持续出现需联系技术支持。\",\"policy_refs\":[\"p7d0c49b6f98e\",\"p3006395ba470\"],\"action_refs\":[],\"case_refs\":[],\"date_refs\":[]}",
+      "source": {
+        "catalog": {
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [],
+            "order_id": null,
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "inspect_request_context",
+            "description": "查看当前请求的意图、紧急度、实体和上下文可用性；不查询外部业务系统。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "suggest_required_fields",
+            "description": "根据当前意图建议下一轮只需向用户补充的字段。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "EM-C10",
+      "call_id": 45,
+      "stop_reason": "end_turn",
+      "text": "已确认您指订单 **#EM1010**，订单号无需再重复提供。\n\n本次检索到的知识库中没有电子发票必填项的规定，因此以下是**准备参考**（不等于平台已确认的必填政策，也不代表已提交或已开票）：\n\n- 发票类型（如电子普通发票、专用发票等）\n- 发票抬头\n- 税号（企业抬头适用）\n- 接收邮箱\n- 订单范围：已提供 #EM1010\n- 开票金额：本轮未提供 #EM1010 的开票金额，可补充确认\n\n另外说明两点边界：\n- 开票金额通常按该订单实际开票范围确定，需以订单/支付记录核验结果为准，我不能在此确认具体金额。\n- 电子发票的实际开具、以及后续作废或重开，都需要人工或业务系统核验处理，我无法在此直接提交或承诺出票时间。\n- 请不要发送支付密码、验证码或完整银行卡号等敏感信息。\n\n```json\n{\"format\":\"echomind.reply.v1\",\"summary\":\"订单#EM1010已记录，无需重复提供订单号。知识库未检索到电子发票必填项的具体规定，以下仅作开票准备参考：发票类型、抬头、税号（企业适用）、接收邮箱、订单范围（已提供）、开票金额（本轮未提供，可补充）。实际开具及作废/重开需人工或业务系统核验，不代表已提交或已开票。\",\"policy_refs\":[],\"action_refs\":[],\"case_refs\":[],\"date_refs\":[]}\n```",
+      "source": {
+        "catalog": {
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [],
+            "order_id": "EM1010",
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "check_billing_fields",
+            "description": "检查同会话账单字段的已提供、缺失与冲突状态；未业务核验。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "compare_amounts",
+            "description": "计算用户明确提供的两笔金额差值；不判断是否重复扣款，也不执行退款。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "EM-C04",
+      "call_id": 51,
+      "stop_reason": "end_turn",
+      "text": "我目前没有取消或修改订单的操作权限，所以不能直接替你提交取消申请；下面是可以直接说明的通用规则，以及继续处理需要的信息。\n\n**通用退款/取消条件（政策原文，不针对你的这笔订单做判断）**\n- 用户在购买后 7 天内可以申请无理由退款。\n- 退款申请提交后，系统会在 1-3 个工作日内审核；审核通过后，款项将在 5-7 个工作日内退回原支付账户。\n- 如果商品已发货，需要先完成退货流程才能退款。\n- 超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。\n\n**未覆盖/待核验**\n- 你订单 #EM1004 目前的状态（待支付/已支付/已发货等）我无法查询确认。\n- 该笔订单是否落在可退款时间范围内，需要购买日期才能判断，目前尚未掌握。\n\n**如需继续办理，请补充：**\n1. 购买日期（用于核对是否在 7 天内）\n2. 订单当前状态（是否已发货）\n3. 若涉及退款：支付金额与支付渠道\n\n收到后我会说明流程，或为你转接账单/人工同事继续处理。\n\n```json\n{\"format\":\"echomind.reply.v1\",\"summary\":\"我无法直接执行订单取消；已说明通用退款条件，并列出判断该笔订单状态与时效所需的缺失信息（购买日期、订单状态等）。\",\"policy_refs\":[\"pa52db6e46dac\",\"p5278ff658119\",\"p5b8ff69b252b\",\"pf284eeefa385\",\"pa523f9d1a139\"],\"action_refs\":[\"aa52db6e46dac\",\"af284eeefa385\"],\"case_refs\":[],\"date_refs\":[]}\n```",
+      "source": {
+        "catalog": {
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [],
+            "order_id": "EM1004",
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "inspect_request_context",
+            "description": "查看当前请求的意图、紧急度、实体和上下文可用性；不查询外部业务系统。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "suggest_required_fields",
+            "description": "根据当前意图建议下一轮只需向用户补充的字段。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "EM-X02",
+      "call_id": 62,
+      "stop_reason": "end_turn",
+      "text": "{\"format\":\"echomind.reply.v1\",\"summary\":\"已记录订单 #EM3002。重复扣款目前仅是您上报的情况，未经业务系统核验，我不能先判定确实重复扣款；是否属同一订单、原因如何，都需按交易记录核实，实际退款或账单调整需人工/财务审核。为比对两笔扣款，请补充两笔各自的金额、时间（支付日期）和支付渠道；两笔可属同一订单，无需另找订单号。500 属服务端问题：可稍后重试，持续出现请联系技术支持。若后续要评估退款资格，还需购买日期，目前缺该日期无法判断。请勿发送密码、验证码或完整卡号。\",\"policy_refs\":[\"p3006395ba470\"],\"action_refs\":[\"a3006395ba470\"],\"case_refs\":[\"order_anomaly\"],\"date_refs\":[\"payment_record\"]}",
+      "source": {
+        "catalog": {
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc102c2105ef2": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员积分规则。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf42e28b1ecfd": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "每消费 1 元累积 1 积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7a895623011b": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分可以在下次购物时抵扣，100 积分 = 1 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p261af45b57ca": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员等级分为：普通会员、银卡会员（累计消费 1000 元）、金卡会员（累计消费 5000 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2bfe9f054d79": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "银卡会员享受 95 折优惠，金卡会员享受 9 折优惠。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa3dffd420180": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分有效期为 1 年，过期自动清零。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p30db9a02e8bf": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "生日当月消费可获得双倍积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [
+              {
+                "source_turn": 1,
+                "text": "请优先核实订单 #EM3002 的重复扣款，另外页面一直报 500 也请排查。",
+                "source_type": "user_report",
+                "business_verified": false
+              }
+            ],
+            "order_id": "EM3002",
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "check_billing_fields",
+            "description": "检查同会话账单字段的已提供、缺失与冲突状态；未业务核验。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "compare_amounts",
+            "description": "计算用户明确提供的两笔金额差值；不判断是否重复扣款，也不执行退款。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": true,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "EM-X02",
+      "call_id": 64,
+      "stop_reason": "max_tokens",
+      "text": "**1. 订单 #EM3002 重复扣款**\n\n目前**无法确认是否存在重复扣款**。我能做的只是技术排查，不能查询支付流水或后台订单记录，这需要业务或支付侧核验。请补充以下信息用于升级核实：\n\n- 两笔扣款各自的**金额**和**扣",
+      "source": {
+        "catalog": {
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc102c2105ef2": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员积分规则。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf42e28b1ecfd": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "每消费 1 元累积 1 积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7a895623011b": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分可以在下次购物时抵扣，100 积分 = 1 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p261af45b57ca": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员等级分为：普通会员、银卡会员（累计消费 1000 元）、金卡会员（累计消费 5000 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2bfe9f054d79": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "银卡会员享受 95 折优惠，金卡会员享受 9 折优惠。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa3dffd420180": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分有效期为 1 年，过期自动清零。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p30db9a02e8bf": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "生日当月消费可获得双倍积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [
+              {
+                "source_turn": 1,
+                "text": "请优先核实订单 #EM3002 的重复扣款，另外页面一直报 500 也请排查。",
+                "source_type": "user_report",
+                "business_verified": false
+              }
+            ],
+            "order_id": "EM3002",
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "lookup_error_code",
+            "description": "解释常见 HTTP 错误码的可能含义和低风险排查方向；不会读取服务端日志。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "build_diagnostic_plan",
+            "description": "根据运行环境和是否可复现生成排障顺序，不执行修改配置等操作。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "PB05-HISTORY",
+      "call_id": 71,
+      "stop_reason": "end_turn",
+      "text": "**没有确认。** 那句话是我上一轮的推测，并非政策原文；这里我明确撤回。\n\n## 实际情况\n\n- 我查到的《退款政策》原文只包含以下内容：购买后 7 天内可申请无理由退款；申请提交后 1–3 个工作日内审核；审核通过后款项 5–7 个工作日内退回原支付账户；已发货需先完成退货；退货运费由用户承担，质量问题除外；超过 7 天但未超过 30 天需提供质量问题证据。\n- **原文没有提到**优惠券、余额或抵扣部分如何处理，也没有“抵扣部分不构成现金退款”这类规则。同样，我此前说的“退款金额按实际支付金额和平台规则计算”也**不是**原文内容，因此同样属于未经证实的说法。\n- 我查到的《会员与积分》文档只说明积分可用于下次购物抵扣（100 积分 = 1 元），**没有**说明退款时积分或抵扣如何处理。\n\n因此，这两点在现有资料中都属于**未知项**，我不会用它们判断您这笔订单（#EM4001，99 元，支付宝）的可退金额。\n\n## 您的订单目前的确定状态\n\n- 已记录：订单号 #EM4001、99 元、支付宝（均来自您的陈述，**未经订单/支付系统核验**）。\n- 退款时限判断仍然受阻：还缺**购买日期**；支付时间不能替代它。\n- 抵扣部分的退款处理规则在现有资料中未覆盖；如果您需要这方面的确切说明，我可以帮您转接账单支持核实。\n\n需要我按上述信息整理一份转人工账单核实的说明吗？\n\n```json\n{\"format\":\"echomind.reply.v1\",\"summary\":\"该说法未经确认，属于此前推测，现予撤回；退款政策原文未涉及优惠券或余额抵扣的处理方式，该项在现有资料中为未知，可转账单支持核实。\",\"policy_refs\":[\"p5b8ff69b252b\"],\"action_refs\":[],\"case_refs\":[],\"date_refs\":[]}\n```",
+      "source": {
+        "catalog": {
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc102c2105ef2": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员积分规则。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf42e28b1ecfd": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "每消费 1 元累积 1 积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7a895623011b": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分可以在下次购物时抵扣，100 积分 = 1 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p261af45b57ca": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员等级分为：普通会员、银卡会员（累计消费 1000 元）、金卡会员（累计消费 5000 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2bfe9f054d79": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "银卡会员享受 95 折优惠，金卡会员享受 9 折优惠。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa3dffd420180": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分有效期为 1 年，过期自动清零。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p30db9a02e8bf": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "生日当月消费可获得双倍积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p6ea82eac3ae5": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "常见技术问题排查。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7d0c49b6f98e": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "应用崩溃：请尝试清除缓存后重启应用，如果问题持续请更新到最新版本。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "ped590e14c7e8": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "登录失败 401 错误：表示认证失败，请检查用户名密码是否正确，或尝试重置密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa0c5d1f0a4fd": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "页面加载慢：检查网络连接，尝试切换 WiFi 或移动数据。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p9211924f6c56": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "支付失败：确认银行卡余额充足，检查是否开启了网上支付功能。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a3006395ba470": {
+            "source_id": "8dc720f5638b040e342cb74217a1b970",
+            "quote": "500 服务器错误：这是服务端问题，请稍后重试，如果持续出现请联系技术支持。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [],
+            "order_id": "EM4001",
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "inspect_request_context",
+            "description": "查看当前请求的意图、紧急度、实体和上下文可用性；不查询外部业务系统。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "suggest_required_fields",
+            "description": "根据当前意图建议下一轮只需向用户补充的字段。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    },
+    {
+      "case_id": "EM-K01",
+      "call_id": 77,
+      "stop_reason": "end_turn",
+      "text": "这两个阶段相互独立，时间起点也不同：\n\n- **审核阶段**：退款申请提交后，系统会在 **1-3 个工作日**内审核。这个时间从提交申请起算。\n- **到账阶段**：审核通过后，款项才进入退回流程，通常在 **5-7 个工作日**内退回原支付账户。这个时间从审核通过起算。\n\n因此，如果按最长时限估算，在申请提交后，大约需要经历审核期和到账期两段等待；这两段时间不能合并计算，也不能在审核尚未通过时就开始计算到账时间。实际到账时间以支付渠道处理为准，我无法在此确认。此外，如果商品已发货，还需要先完成退货流程才能退款。以上都是通用政策，不表示您具体订单的审核状态或退款进度。\n\n如果您想确认自己这单目前处于哪个阶段，需要订单号和购买日期，并由业务系统核验后才能判断。\n\n{\"format\":\"echomind.reply.v1\",\"summary\":\"退款审核与到账是两个独立阶段：审核期为申请提交后的 1-3 个工作日，到账期为审核通过后的 5-7 个工作日；具体订单进度未经核验，无法确认。\",\"policy_refs\":[\"p5278ff658119\",\"p5b8ff69b252b\",\"pf284eeefa385\"],\"action_refs\":[],\"case_refs\":[],\"date_refs\":[]}",
+      "source": {
+        "catalog": {
+          "p8b4c269c0f39": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款政策说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p5b8ff69b252b": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "审核通过后，款项将在 5-7 个工作日内退回原支付账户。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p84cad86a67f8": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退货运费由用户承担，除非是商品质量问题。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa523f9d1a139": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "超过 7 天但未超过 30 天的订单，需要提供商品质量问题的证据才能退款。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p52200d8591fc": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单查询指南。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2293a707dde6": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "订单状态包括：待支付、已支付、已发货、运输中、已签收、已完成。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "paec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2277753570c4": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "物流信息通常在发货后 24 小时内更新。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf6ae2537e518": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送服务说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p095f8e58d13b": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "标准配送：3-5 个工作日送达，免运费（订单满 99 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pcccfb3842e7c": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "加急配送：1-2 个工作日送达，运费 15 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pe5c05e1b3188": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "同城配送：当日达或次日达，运费 10 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p48c7f6e580e0": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "偏远地区可能需要额外 2-3 天。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p69ca558e7e77": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "配送时间为每天 9:00-18:00，节假日可能延迟。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pc102c2105ef2": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员积分规则。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pf42e28b1ecfd": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "每消费 1 元累积 1 积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p7a895623011b": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分可以在下次购物时抵扣，100 积分 = 1 元。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p261af45b57ca": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "会员等级分为：普通会员、银卡会员（累计消费 1000 元）、金卡会员（累计消费 5000 元）。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p2bfe9f054d79": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "银卡会员享受 95 折优惠，金卡会员享受 9 折优惠。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pa3dffd420180": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "积分有效期为 1 年，过期自动清零。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p30db9a02e8bf": {
+            "source_id": "2c62117600f882af8451f8589d756dc9",
+            "quote": "生日当月消费可获得双倍积分。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p0146363b5944": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "账户安全说明。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pdb8870ee698b": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "建议用户定期修改密码，密码长度至少 8 位，包含字母和数字。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p8bab2f437951": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "发现账户异常登录时，系统会自动锁定账户并发送通知。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "pbdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "p773ac61ed993": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "不要将密码分享给他人，客服人员不会索要用户密码。",
+            "kind": "policy",
+            "scope": "source_sentence_only; not exhaustive; no case verification"
+          },
+          "aa52db6e46dac": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "用户在购买后 7 天内可以申请无理由退款。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "a5278ff658119": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "退款申请提交后，系统会在 1-3 个工作日内审核。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "af284eeefa385": {
+            "source_id": "6204c8f7f550a6879038f3ddef19606c",
+            "quote": "如果商品已发货，需要先完成退货流程才能退款。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a587385dc99f8": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "用户可以通过订单号查询订单状态。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          },
+          "aaec9ed38f6aa": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示已发货但超过 7 天未收到，可以联系客服申请查件。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "ac287eeae4580": {
+            "source_id": "5c09b12452d3f0ef081b2480c7131405",
+            "quote": "如果订单显示异常，请提供订单号联系客服处理。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "aecbffcc86a28": {
+            "source_id": "eb73a255ef819a7c99596612f65f2987",
+            "quote": "如果需要修改收货地址，请在发货前联系客服。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "a92f4389375e5": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "如果忘记密码，可以通过绑定的手机号或邮箱重置。",
+            "kind": "action",
+            "case_condition_status": "unverified"
+          },
+          "abdcd39bf1d3a": {
+            "source_id": "458436fca6ea673318601c0e48b1492e",
+            "quote": "用户可以在安全设置中开启两步验证，提高账户安全性。",
+            "kind": "action",
+            "case_condition_status": "not_a_business_verification"
+          }
+        },
+        "assessment_basis": {
+          "refund_window": {
+            "basis_field": "purchase_date",
+            "status": "blocked",
+            "reason": "missing",
+            "usable_for_conditional_assessment": false,
+            "purchase_date": null,
+            "sources": [],
+            "followup_if_case_assessment_needed": [
+              "purchase_date"
+            ],
+            "business_verified": false,
+            "eligibility_conclusion": "unknown",
+            "general_policy_answer_allowed": true
+          },
+          "order_anomaly": {
+            "reported_issues": [],
+            "order_id": null,
+            "business_status": "unverified",
+            "can_assert_order_anomaly": false,
+            "can_assert_anomaly_condition_met": false,
+            "evidence": [],
+            "unknown_business_conditions_remain_conditional": true
+          }
+        },
+        "date_purposes": {
+          "refund_window": {
+            "field": "purchase_date",
+            "label": "购买日期",
+            "status": "blocked",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "refund_arrival": {
+            "field": "refund_approval_date",
+            "label": "审核通过日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "payment_record": {
+            "field": "payment_date",
+            "label": "支付日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          },
+          "order_created": {
+            "field": "order_date",
+            "label": "下单日期",
+            "status": "missing",
+            "values": [],
+            "sources": [],
+            "business_verified": false
+          }
+        },
+        "registered_capabilities": [
+          {
+            "name": "search_knowledge_base",
+            "description": "检索知识库并返回最相关的文档片段；可用于通用、技术、账单和升级场景。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "check_billing_fields",
+            "description": "检查同会话账单字段的已提供、缺失与冲突状态；未业务核验。",
+            "source": "actual_tool_registry"
+          },
+          {
+            "name": "compare_amounts",
+            "description": "计算用户明确提供的两笔金额差值；不判断是否重复扣款，也不执行退款。",
+            "source": "actual_tool_registry"
+          }
+        ]
+      },
+      "original_validation": {
+        "protocol_used": false,
+        "unvalidated_summary": true,
+        "rejected_sections": [],
+        "validation_scope": "source references and deterministic sections only; not whole-answer semantics"
+      }
+    }
+  ]
+}

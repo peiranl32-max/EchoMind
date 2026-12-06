@@ -1,0 +1,6 @@
+-r requirements.txt
+# Official SDK v1 line, isolated optional stdio integration.
+mcp==1.30.0
+anyio==4.11.0
+sse-starlette==2.4.1
+pydantic-settings==2.8.1

@@ -1,0 +1,3 @@
+-r requirements-langchain.txt
+langchain==1.4.10
+langgraph==1.2.22

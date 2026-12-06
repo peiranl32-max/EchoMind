@@ -1,0 +1,73 @@
+# Canonical application deployment. Existing Redis/ChromaDB are external.
+name: echomind-mcp
+services:
+  echomind:
+    image: ${ECHOMIND_IMAGE:-echomind-mcp:installed-20261117}
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+      args:
+        ECHOMIND_INSTALL_MCP: "true"
+        ECHOMIND_INSTALL_AGENT_RUNTIME: ${ECHOMIND_INSTALL_AGENT_RUNTIME:-false}
+        ECHOMIND_INSTALL_LANGCHAIN: ${ECHOMIND_INSTALL_LANGCHAIN:-false}
+    container_name: echomind-app
+    ports:
+      - "${ECHOMIND_HTTP_PORT:-8000}:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?Use deployment/manage.py or an explicit process credential}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-3-5-sonnet-20241022}
+      ANTHROPIC_BASE_URL: ${ANTHROPIC_BASE_URL:-}
+      REDIS_URL: ${REDIS_URL:?Use deployment/manage.py to preserve the existing Redis connection}
+      CHROMA_HOST: ${CHROMA_HOST:-chromadb}
+      CHROMA_PORT: ${CHROMA_PORT:-8000}
+      CHROMA_PERSIST_DIRECTORY: /app/data/chroma
+      EVAL_BASELINE_PATH: /app/data/eval/baseline.json
+      ECHOMIND_SKILLS_DIR: /app/skills
+      ECHOMIND_KNOWLEDGE_BACKEND: mcp-stdio
+      ECHOMIND_MCP_TIMEOUT_S: ${ECHOMIND_MCP_TIMEOUT_S:-30}
+      ECHOMIND_ROUTING_LOG_DIR: ${ECHOMIND_ROUTING_LOG_DIR:-}
+      ECHOMIND_ORCHESTRATOR_BACKEND: ${ECHOMIND_ORCHESTRATOR_BACKEND:-native}
+      ECHOMIND_AGENT_BACKEND: ${ECHOMIND_AGENT_BACKEND:-native}
+      ECHOMIND_GENERAL_EXECUTOR: ${ECHOMIND_GENERAL_EXECUTOR:-native}
+      ECHOMIND_BILLING_EXECUTOR: ${ECHOMIND_BILLING_EXECUTOR:-native}
+      ECHOMIND_TECHNICAL_EXECUTOR: ${ECHOMIND_TECHNICAL_EXECUTOR:-native}
+      ECHOMIND_CHAT_WORKFLOW_DIR: ${ECHOMIND_CHAT_WORKFLOW_DIR:-}
+      MONITOR_INTERVAL: ${MONITOR_INTERVAL:-10}
+      PROMETHEUS_PORT: ${PROMETHEUS_PORT:-0}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ANONYMIZED_TELEMETRY: "FALSE"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - type: bind
+        source: ${ECHOMIND_HOST_CHROMA_PATH:?Run deployment/manage.py plan first}
+        target: /app/data/chroma
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ECHOMIND_HOST_EVAL_PATH:?Run deployment/manage.py plan first}
+        target: /app/data/eval
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ECHOMIND_HOST_LOGS_PATH:?Run deployment/manage.py plan first}
+        target: /app/logs
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${ECHOMIND_HOST_SKILLS_PATH:?Run deployment/manage.py plan first}
+        target: /app/skills
+        read_only: true
+        bind: {create_host_path: false}
+    restart: unless-stopped
+    networks:
+      echomind-network:
+        aliases: [echomind]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+networks:
+  echomind-network:
+    external: true
+    name: ${ECHOMIND_NETWORK:-echomind_echomind-network}
