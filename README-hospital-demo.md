@@ -1,6 +1,6 @@
 # EchoMind 门诊预约导航演示
 
-用户选择院区、科室和日期，查询模拟号源、选择时段、确认预约、改期或取消。查号后输入「那改到明天」，助手沿用院区和科室，更新查询日期和号源。科室由用户选择。
+默认页面使用虚构的「示例医院」。用户可以选择院区、科室和日期，查询模拟号源、选择时段、确认预约、改期或取消。查号后输入「那改到明天」，助手沿用院区和科室，更新查询日期和号源。科室由用户选择。
 
 模拟查号也支持按上午、下午或晚上筛选。模糊的时间变化会先请用户澄清，随后可沿用原查询条件继续。包含查号和退号规则的混合请求会同时返回查询结果与指南，用户仍在页面上确认预约操作。
 
@@ -16,11 +16,26 @@ docker compose --env-file deployment/compose.defaults -f deployment/compose.hosp
 
 需要单独看无依赖服务的本地原型时，可运行 `python -m uvicorn api.hospital_demo:app --host 127.0.0.1 --port 8013`。该模式用进程内数据和关键词查找，和集成版的数据各自独立。
 
-## 深圳市中医院公开排班
+## 可选启用公开排班
 
-打开 <http://127.0.0.1:8012/public-schedule>，按科室或医师名称查询，可选择单个日期。页面展示医院公开的出诊日期、时段、院区、门诊科室和医师，覆盖院方提供的当天及未来七天。每次结果附官网来源和本次数据获取时间。院方未发布更新时间时，页面将其标为未知。来源不可用时标明缓存或失败状态。
+默认关闭公开排班适配器，演示无需连接医院官网。在 PowerShell 中设置环境变量并更新挂号容器后，首页会显示公开排班入口。
 
-公开排班是出诊安排，挂号由用户在官方渠道完成。页面的「前往官方挂号」打开医院提供的微信公众号挂号说明，真实排班查询独立于模拟预约。公开指南使用独立的 ChromaDB 集合，模拟预约和 DeepSeek 咨询沿用原流程。深圳市中医院排班与预约链接见[出诊查询](https://www.szszyy.cn/VisitEnquiries/index.aspx)及[预约挂号](https://www.szszyy.cn/HospitalRegister/index.aspx)。
+EchoMind 是独立的非官方演示，与深圳市中医院无关。数据可能过期，请通过官方渠道核对出诊和可约状态。
+
+```powershell
+$env:ECHOMIND_HOSPITAL_PUBLIC_SCHEDULE_ENABLED = 'true'
+docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml up -d --wait
+```
+
+将变量设为 `false` 后重新运行 Compose 即可关闭。已启用 DeepSeek 时，继续使用原来的两份 Compose 配置。直接运行 Python 服务时，设置同名环境变量后重启。
+
+启用后打开 <http://127.0.0.1:8012/public-schedule>，按科室或医师名称查询，可选择单个日期。页面展示医院公开的出诊日期、时段、院区、门诊科室和医师，覆盖院方提供的当天及未来七天。每次结果附官网来源和本次数据获取时间。院方未发布更新时间时，页面将其标为未知。来源不可用时标明缓存或失败状态。
+
+公开排班是出诊安排，挂号由用户在官方渠道完成。页面的「前往官方挂号」打开医院提供的微信公众号挂号说明，真实排班查询独立于模拟预约。公开指南使用独立的 ChromaDB 集合，模拟预约和 DeepSeek 咨询沿用原流程。适配器的自动化测试回放固定快照，无需访问院方系统。深圳市中医院排班与预约链接见[出诊查询](https://www.szszyy.cn/VisitEnquiries/index.aspx)及[预约挂号](https://www.szszyy.cn/HospitalRegister/index.aspx)。
+
+适配器仅在访客主动查询时请求排班，用含项目地址的 `User-Agent` 标识来源。每个服务进程所有科室和医师合计每 10 秒最多发起 1 次请求，3 分钟内优先使用同一查询的缓存。限流时最多显示 20 分钟以内的同一查询缓存，并标明数据较旧。
+
+2026-12-11 核对了官网首页、出诊查询页和公开搜索结果，未找到通用使用条款。[robots.txt](https://www.szszyy.cn/robots.txt) 返回的内容与官网首页相同，为 HTTP 200 HTML。现有公开资料无法确认自动访问授权。部署前请向站点方确认，未确认时保持关闭。
 
 ## DeepSeek 指南答复
 
@@ -72,7 +87,7 @@ Invoke-RestMethod http://127.0.0.1:8012/health
 ## 验证
 
 ```powershell
-python -m pytest -q tests/test_hospital_demo.py tests/test_hospital_memory.py tests/test_hospital_eval.py
+python -m pytest -q tests/test_hospital_demo.py tests/test_hospital_memory.py tests/test_hospital_eval.py tests/test_hospital_public_schedule.py tests/test_shenzhen_schedule.py
 ```
 
 集成版启动后，用 Node.js 20+ 安装一次浏览器验收依赖：

@@ -11,8 +11,8 @@ from typing import Literal
 from uuid import UUID
 
 from anyio import from_thread
-from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from redis.exceptions import RedisError
 
@@ -112,12 +112,17 @@ def _changes(message: str, catalog: dict) -> dict:
     return patch
 
 
+def _public_schedule_enabled() -> bool:
+    return os.getenv("ECHOMIND_HOSPITAL_PUBLIC_SCHEDULE_ENABLED", "").strip().lower() == "true"
+
+
 def create_app(booking: HospitalBooking | None = None, *, agents=None, working_redis=None, lifespan=None,
                long_memory=None, public_schedule=None, public_guides=None) -> FastAPI:
     service = booking if booking is not None else HospitalBooking()
     app = FastAPI(title="EchoMind 门诊预约导航", version="0.1.0", lifespan=lifespan)
     monitor = HospitalMonitor()
-    if public_schedule is None:
+    public_enabled = _public_schedule_enabled()
+    if public_enabled and public_schedule is None:
         from workflows.shenzhen_schedule import PublicSchedule
 
         public_schedule = PublicSchedule()
@@ -257,13 +262,21 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
 
     @app.get("/", include_in_schema=False)
     def dashboard():
-        return FileResponse(Path(__file__).with_name("hospital_dashboard.html"), media_type="text/html")
+        page = Path(__file__).with_name("hospital_dashboard.html")
+        if not public_enabled:
+            return FileResponse(page, media_type="text/html")
+        return HTMLResponse(page.read_text(encoding="utf-8").replace(
+            "<!-- PUBLIC_SCHEDULE_LINK -->",
+            '<a href="/public-schedule">深圳市中医院公开排班</a>',
+        ))
 
-    @app.get("/public-schedule", include_in_schema=False)
+    public_routes = APIRouter(prefix="/public-schedule")
+
+    @public_routes.get("", include_in_schema=False)
     def public_schedule_page():
         return FileResponse(Path(__file__).with_name("hospital_public_schedule.html"), media_type="text/html")
 
-    @app.get("/public-schedule/data")
+    @public_routes.get("/data")
     def public_schedule_data(
         department: str = Query("", max_length=32),
         doctor: str = Query("", max_length=24),
@@ -279,7 +292,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
         except ValueError as exc:
             raise HTTPException(422, "请选择院方公开查询范围内的日期。") from exc
 
-    @app.get("/public-schedule/guides")
+    @public_routes.get("/guides")
     def public_schedule_guide(topic: str = "booking"):
         if topic not in OFFICIAL_GUIDES:
             raise HTTPException(404, "没有对应的公开指南。")
@@ -290,6 +303,9 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
     @app.get("/catalog")
     def catalog():
         return service.catalog()
+
+    if public_enabled:
+        app.include_router(public_routes)
 
     @app.get("/guides/{guide_id}")
     def guide(guide_id: str):
@@ -492,7 +508,6 @@ def create_integrated_app() -> FastAPI:
     from memory.hospital_memory import HospitalMemory
     from workflows.hospital_agents import HospitalAgents
     from workflows.hospital_navigation import HospitalGuideSearch
-    from workflows.shenzhen_guides import ShenzhenGuides
 
     provider = os.getenv("ECHOMIND_HOSPITAL_PROVIDER", "local").strip().lower()
     if provider not in {"local", "deepseek"}:
@@ -516,11 +531,15 @@ def create_integrated_app() -> FastAPI:
     redis_client = Redis.from_url(redis_url, socket_timeout=3, socket_connect_timeout=3)
     redis_client.ping()
     guides = HospitalGuideSearch.open(host=chroma_host, port=chroma_port)
-    try:
-        public_guides = ShenzhenGuides.open(host=chroma_host, port=chroma_port)
-    except Exception:
-        # Official source cards remain available if the optional index cannot start.
-        public_guides = None
+    public_guides = None
+    if _public_schedule_enabled():
+        from workflows.shenzhen_guides import ShenzhenGuides
+
+        try:
+            public_guides = ShenzhenGuides.open(host=chroma_host, port=chroma_port)
+        except Exception:
+            # Official source cards remain available if the optional index cannot start.
+            pass
     working_redis = AsyncRedis.from_url(redis_url, socket_timeout=3, socket_connect_timeout=3)
 
     client = None

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EchoMind 门诊预约</title>
+  <title>示例医院门诊预约 · EchoMind</title>
   <style>
     :root {
       color-scheme: light;
@@ -89,12 +89,12 @@
   </style>
 </head>
 <body>
-<header><div class="shell"><strong>EchoMind</strong><a href="/public-schedule">深圳市中医院公开排班</a></div></header>
+<header><div class="shell"><strong>EchoMind</strong><!-- PUBLIC_SCHEDULE_LINK --></div></header>
 <main class="shell">
   <div class="intro">
     <div>
-      <h1>门诊预约</h1>
-      <p id="hospital">选择院区、科室和日期，查询模拟号源。</p>
+      <h1>示例医院门诊预约</h1>
+      <p>选择院区、科室和日期，查询模拟号源。</p>
     </div>
     <span class="tag">模拟挂号</span>
   </div>
@@ -718,7 +718,6 @@
   async function initialize() {
     try {
       const catalog = await request("/catalog");
-      text("hospital", catalog.hospital + " · 查询号源并管理模拟预约。");
       for (const [field, items] of [["campus", catalog.campuses], ["department", catalog.departments]]) {
         for (const item of items) labels[field].set(item.id, item.name);
         search.elements[field].replaceChildren(...items.map(item => new Option(item.name, item.id)));

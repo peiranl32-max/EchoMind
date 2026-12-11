@@ -1,8 +1,8 @@
 # EchoMind
 
-[![Offline tests](https://github.com/peiranl32-max/EchoMind/actions/workflows/offline-tests.yml/badge.svg?branch=main)](https://github.com/peiranl32-max/EchoMind/actions/workflows/offline-tests.yml)
+EchoMind 是带事务一致性与引用校验的多 Agent 预约助手，通用 `/chat` 客服运行时是底层框架。
 
-EchoMind 是一个多 Agent 门诊预约导航演示。它通过 ChromaDB 检索挂号指南并校验引用，通过 Redis 保存多轮查询和模拟预约状态。
+[![Offline tests](https://github.com/peiranl32-max/EchoMind/actions/workflows/offline-tests.yml/badge.svg?branch=main)](https://github.com/peiranl32-max/EchoMind/actions/workflows/offline-tests.yml)
 
 ## 快速开始
 
@@ -12,7 +12,7 @@ EchoMind 是一个多 Agent 门诊预约导航演示。它通过 ChromaDB 检索
 docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml up --build -d --wait
 ```
 
-打开 <http://127.0.0.1:8012/> 进入模拟挂号。默认使用确定性的本地模型接口，无需模型密钥，Redis 和 ChromaDB 由这套 Compose 单独启动。
+打开 <http://127.0.0.1:8012/> 进入虚构的「示例医院」。默认使用模拟号源和确定性的本地模型接口，无需模型密钥。Redis 和 ChromaDB 由这套 Compose 单独启动。
 
 ### 演示什么
 
@@ -23,13 +23,13 @@ docker compose --env-file deployment/compose.defaults -f deployment/compose.hosp
 
 [挂号演示及一键浏览器验收](README-hospital-demo.md)
 
-启动后可打开[公开排班页](http://127.0.0.1:8012/public-schedule)，按科室和医师查询深圳市中医院官网排班，再前往官方渠道挂号。模拟预约仍可在首页演示。
+真实医院的公开排班适配器默认关闭，可通过环境变量启用。测试使用固定快照离线回放。[公开排班启用方式](README-hospital-demo.md#可选启用公开排班)
 
-想演示真实模型时，可选用 [DeepSeek 指南答复模式](README-hospital-demo.md#deepseek-指南答复)。支持口语查号、多角色指南合成、可清除的行政摘要和显式常用条件。预约与号源由后端事务处理。
+可选启用 DeepSeek 处理候选意图判别和指南答复。[配置说明](README-hospital-demo.md#deepseek-指南答复)
 
 ## 离线验证
 
-60 条固定标注意图样本使用相同的本机 Qwen2.5-1.5B-Instruct 输出。只用 LLM 的准确率为 61.67%（37/60），现有三路融合为 65.00%（39/60）。这组结果检验当前融合规则的效果。数据、逐条预测、Macro-F1 与离线回放命令见[意图评测](evaluation/README-intent-benchmark.md)。
+通用 `/chat` 意图评测用已保存的 Qwen2.5-1.5B-Instruct 预测离线复算。F01–F33 中，只用 LLM 命中 17/33，三路融合命中 19/33；N01–N27 中两种方案均命中 20/27。全量准确率分别为 61.67% 和 65.00%，各自的 95% Wilson 区间为 49.02%–72.91% 和 52.36%–75.83%。逐样本比较，融合改对 2 条、改错 0 条。这些数字描述当前固定集上的观察结果。[数据与复算方法](evaluation/README-intent-benchmark.md)
 
 GitHub Actions 运行离线 Python 测试，测试容器关闭网络。挂号的 Playwright 验收可按演示文档单独运行。
 
@@ -54,8 +54,8 @@ GitHub Actions 运行离线 Python 测试，测试容器关闭网络。挂号的
 | --- | --- |
 | 模拟挂号 | [演示、部署与验收](README-hospital-demo.md) |
 | 通用 `/chat` 服务 | [部署与外部依赖](deployment/README.md)、[环境变量示例](.env.example)、[动态 Skills](skills/README.md) |
-| 角色运行时 | [共用执行循环](README-role-runtime.md)、[General 迁移记录](README-general-runtime.md)、[LangChain 后端](README-langchain.md) |
-| 流程编排 | [LangGraph 模拟售后](README-langgraph.md)、[图编排](README-orchestration-graph.md)、[聊天工作流接入](README-workflow-chat.md) |
-| MCP | [知识服务与 stdio 接入](README-mcp.md) |
+| 角色运行时 | [共用执行循环](docs/README-role-runtime.md)、[General 迁移记录](docs/README-general-runtime.md)、[LangChain 后端](docs/README-langchain.md) |
+| 流程编排 | [LangGraph 模拟售后](docs/README-langgraph.md)、[图编排](docs/README-orchestration-graph.md)、[聊天工作流接入](docs/README-workflow-chat.md) |
+| MCP | [知识服务与 stdio 接入](docs/README-mcp.md) |
 
 通用 `/chat` 服务使用独立的模型与存储配置。按部署文档接入已有 Redis、ChromaDB 与网络时，可参考 `.env.example` 中的变量名。

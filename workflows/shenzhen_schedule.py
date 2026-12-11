@@ -5,6 +5,7 @@ import re
 from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
 from threading import Lock
+from time import monotonic
 from urllib.parse import urlencode
 
 import httpx
@@ -14,6 +15,8 @@ _HOSPITAL_URL = "https://www.szszyy.cn"
 SOURCE_URL = f"{_HOSPITAL_URL}/VisitEnquiries/index.aspx"
 BOOKING_URL = f"{_HOSPITAL_URL}/HospitalRegister/index.aspx"
 _SCHEDULE_URL = f"{_HOSPITAL_URL}/Ajax/AjaxData.aspx"
+_USER_AGENT = "EchoMind/0.1 (+https://github.com/peiranl32-max/EchoMind)"
+_FETCH_INTERVAL_SECONDS = 10
 # The official search covers today through seven days ahead in Shenzhen.
 _SHENZHEN = timezone(timedelta(hours=8), "Asia/Shanghai")
 _FRESH_FOR = timedelta(minutes=3)
@@ -46,7 +49,7 @@ def _download(department, doctor):
     with httpx.stream(
         "POST", _SCHEDULE_URL,
         data={"action": "GetSchedule", "ks": department, "ys": doctor},
-        headers={"Accept": "application/json", "X-Requested-With": "XMLHttpRequest",
+        headers={"Accept": "application/json", "User-Agent": _USER_AGENT, "X-Requested-With": "XMLHttpRequest",
                  "Referer": _source_link(department, doctor)},
         timeout=5.0, follow_redirects=False,
     ) as response:
@@ -87,9 +90,11 @@ def _normalize(records):
 class PublicSchedule:
     """Cache reported public records briefly and label any temporary fallback."""
 
-    def __init__(self, *, fetch=None, now=None):
+    def __init__(self, *, fetch=None, now=None, clock=monotonic):
         self._fetch = fetch if fetch is not None else _download
         self._now = now if now is not None else lambda: datetime.now(_SHENZHEN)
+        self._clock = clock
+        self._next_fetch_at = float("-inf")
         self._cache = OrderedDict()
         self._lock = Lock()
 
@@ -108,13 +113,22 @@ class PublicSchedule:
             cached = self._cache.get(key)
             if cached is not None:
                 self._cache.move_to_end(key)
-        status = "ok"
-        if cached is not None and current - cached[0] < _FRESH_FOR:
+            fresh = cached is not None and current - cached[0] < _FRESH_FOR
+            allowed = False
+            if not fresh:
+                tick = self._clock()
+                if tick >= self._next_fetch_at:
+                    self._next_fetch_at = tick + _FETCH_INTERVAL_SECONDS
+                    allowed = True
+
+        if fresh:
             fetched_at, rows = cached
-        else:
+            status = "ok"
+        elif allowed:
             try:
                 rows = _normalize(self._fetch(department, doctor))
                 fetched_at = self._now().astimezone(_SHENZHEN)
+                status = "ok"
             except (httpx.HTTPError, ValueError):
                 current = self._now().astimezone(_SHENZHEN)
                 if cached is not None and current - cached[0] < _KEEP_FOR:
@@ -128,6 +142,11 @@ class PublicSchedule:
                     self._cache.move_to_end(key)
                     if len(self._cache) > _MAX_CACHE_ENTRIES:
                         self._cache.popitem(last=False)
+        elif cached is not None and current - cached[0] < _KEEP_FOR:
+            fetched_at, rows = cached
+            status = "stale"
+        else:
+            fetched_at, rows, status = None, [], "rate_limited"
 
         query_day = day.isoformat() if day else None
         filtered = [row.copy() for row in rows

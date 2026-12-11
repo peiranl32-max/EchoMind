@@ -44,7 +44,7 @@ requirements-agent-runtime.txt未改变；继续使用已验证的LangChain1.4.1
 
 ## 保留的边界
 
-3轮上限指各Agent主模型调用轮数，不是3个工具，也不是一次/chat的全部SDK请求。第三轮提出的工具仍执行，然后拒绝第四轮主模型。意图、RAG改写/重排、Composer等原调用仍独立。总编排现可另外启用 LangGraph，见 README-orchestration-graph.md。
+3轮上限指各Agent主模型调用轮数，不是3个工具，也不是一次/chat的全部SDK请求。第三轮提出的工具仍执行，然后拒绝第四轮主模型。意图、RAG改写/重排、Composer等原调用仍独立。总编排现可另外启用 [LangGraph](README-orchestration-graph.md)。
 
 输出截断即结束，不执行截断tool_calls、不续写。最终协议错误不自动修复。无新增模型/工具重试middleware，原SDK自己的重试配置不变。
 
@@ -74,4 +74,4 @@ Billing四轮字段恢复仍通过真实/chat测试：第三、第四轮保留EM
 
 这些验证证明数据流转和程序行为，不证明真实模型质量、政策遵循或性能改善。现有原生对照继续保留；下一阶段的总路由图迁移不在本轮范围内。
 
-后续 MCP 协议接入将基础 Pydantic 升级为 2.12.5，以满足官方 MCP SDK 1.30.0 的最低版本要求；完整离线兼容结果见 README-mcp.md。内部工具导入路径统一改为 echomind_tools，避免与 SDK 的 mcp 包冲突。
+后续 MCP 协议接入将基础 Pydantic 升级为 2.12.5，以满足官方 MCP SDK 1.30.0 的最低版本要求。内部工具导入路径统一改为 `echomind_tools`，避免与 SDK 的 `mcp` 包冲突。[离线兼容结果](README-mcp.md#离线验证及限制)

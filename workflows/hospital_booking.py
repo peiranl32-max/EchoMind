@@ -9,7 +9,7 @@ from threading import Lock
 from uuid import uuid4
 
 
-HOSPITAL = "EchoMind 模拟医院"
+HOSPITAL = "示例医院"
 CAMPUSES = {"east": "东院区", "west": "西院区"}
 DEPARTMENTS = {"general": "全科医学科", "dental": "口腔科", "eye": "眼科"}
 TIMES = ("09:00", "10:30", "14:00")

@@ -13,7 +13,7 @@ POST /chat（带 workflow）→ 本机/启用检查 → 工作线程 → 独立 
 
 ## 启用与停用
 
-1. 在独立 Python 环境安装 `requirements-langgraph.txt`。
+1. 在仓库根目录的独立 Python 环境中安装 `requirements-langgraph.txt`。
 2. 在**已有隔离测试服务**启动前设置 `ECHOMIND_CHAT_WORKFLOW_DIR` 为一个全新、专用目录。
 3. 使用当前源码启动原 `api.main:app`，只绑定127.0.0.1、单worker。不要复用业务 Redis/Chroma 或业务 baseline。
 
@@ -40,7 +40,7 @@ python -m uvicorn api.main:app --host 127.0.0.1 --port 8012 --workers 1
 - 工具失败后提供显式重试按钮；等待模拟复核时禁用任务补充输入，仅提供独立API文档链接和刷新。
 - 新订单在等待补充阶段可明确切换；已进入查询/复核时必须新建任务，避免沿用旧结果。
 
-仅 `demo-user` 拥有冻结演示订单，详见 README-langgraph.md。前端不自动切换用户身份。Java 后端不发送任务请求。
+仅 `demo-user` 拥有[固定演示订单](README-langgraph.md#模拟夹具-v1)。前端不自动切换用户身份。Java 后端不发送任务请求。
 
 前端会在每个任务请求前读取 `/workflow-demo/capabilities`，核对协议 `echomind.workflow-chat.v1` 和启用状态，避免旧后端忽略新增字段而意外调用普通模型。404、未启用或协议不匹配时，任务内容不发到 `/chat`。
 

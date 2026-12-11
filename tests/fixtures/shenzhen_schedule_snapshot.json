@@ -1,0 +1,38 @@
+[
+  {
+    "ScheduleDate": "2026-12-10",
+    "EmpName": "示例医师甲",
+    "HospDesc": "示例东院区",
+    "LocDesc": "口腔科门诊",
+    "TimeRange": "上午",
+    "DocTitle": "医师"
+  },
+  {
+    "ScheduleDate": "2026-12-11",
+    "EmpName": "示例医师甲",
+    "HospDesc": "示例东院区",
+    "LocDesc": "口腔科门诊",
+    "TimeRange": "上午 下午",
+    "DocTitle": "医师",
+    "EmpID": "fixture-001",
+    "LeftAmt": 5,
+    "SESSDesc": "150"
+  },
+  {
+    "ScheduleDate": "2026-12-11",
+    "EmpName": "示例医师乙",
+    "HospDesc": "示例东院区",
+    "LocDesc": "口腔科门诊",
+    "TimeRange": "下午",
+    "DocTitle": "医师",
+    "IsDel": true
+  },
+  {
+    "ScheduleDate": "2026-12-12",
+    "EmpName": "示例医师丙",
+    "HospDesc": "示例西院区",
+    "LocDesc": "口腔科门诊",
+    "TimeRange": "下午",
+    "DocTitle": null
+  }
+]

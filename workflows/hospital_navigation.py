@@ -21,7 +21,7 @@ class Guide:
             "id": guide_id,
             "title": self.title,
             "text": self.text,
-            "source": "EchoMind 模拟医院预约指南 v1",
+            "source": "示例医院预约指南 v1（模拟）",
             "href": f"/guides/{guide_id}",
         }
 

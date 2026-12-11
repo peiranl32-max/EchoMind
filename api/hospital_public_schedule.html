@@ -76,9 +76,9 @@
 </header>
 <main class="shell">
   <div class="intro">
-    <p class="scope">公开排班</p>
+    <p class="scope">非官方公开排班</p>
     <h1>深圳市中医院出诊排班</h1>
-    <p class="muted">查询院方公开出诊安排。排班可能调整，可约状态以官方渠道为准。</p>
+    <p class="muted">EchoMind 是独立的非官方演示，与深圳市中医院无关。数据可能过期，请在官方渠道核对出诊和可约状态。</p>
   </div>
   <div class="layout">
     <div>
@@ -250,6 +250,10 @@
       }
       if (!response.ok || data.status === "unavailable") {
         showStatus("暂时无法获取排班，可前往医院官网查询。", true);
+        return;
+      }
+      if (data.status === "rate_limited") {
+        showStatus("查询间隔过短，请稍后重试，或前往医院官网查询。", true);
         return;
       }
       fetchedAt.replaceChildren(timestamp(data.fetched_at, "未记录"));

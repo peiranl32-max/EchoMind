@@ -4,7 +4,9 @@ import argparse
 import asyncio
 import hashlib
 import json
+from math import sqrt
 from pathlib import Path
+from statistics import NormalDist
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
@@ -17,6 +19,7 @@ from evaluation.evaluator import IntentEvaluator, IntentTestCase
 ROOT = Path(__file__).parent
 LABELS = [item.value for item in IntentCategory]
 SAMPLING = {"temperature": 0, "seed": 42, "max_tokens": 160}
+WILSON_Z = NormalDist().inv_cdf(0.975)
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -31,6 +34,18 @@ SCHEMA = {
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def accuracy_summary(correct, total):
+    rate = correct / total if total else 0.0
+    interval = None
+    if total:
+        z_squared = WILSON_Z ** 2
+        denominator = 1 + z_squared / total
+        center = (rate + z_squared / (2 * total)) / denominator
+        radius = WILSON_Z * sqrt(rate * (1 - rate) / total + z_squared / (4 * total ** 2)) / denominator
+        interval = [round(center - radius, 4), round(center + radius, 4)]
+    return {"correct": correct, "accuracy": round(rate, 4), "wilson_95_ci": interval}
 
 
 class ReplayRecognizer(IntentRecognizer):
@@ -104,14 +119,26 @@ async def evaluate(cases, captured):
             "id": item["id"], "expected": item["expected_intent"],
             "llm_only": baseline["predicted"], "fusion": candidate["predicted"],
         })
+    groups = {}
+    for prefix in ("F", "N"):
+        rows = [row for row in paired if row["id"].startswith(prefix)]
+        groups[prefix] = {
+            "total": len(rows),
+            **{method: accuracy_summary(sum(row[method] == row["expected"] for row in rows), len(rows))
+               for method in ("llm_only", "fusion")},
+        }
+    fixed = [row["id"] for row in paired if row["llm_only"] != row["expected"] == row["fusion"]]
+    broke = [row["id"] for row in paired if row["llm_only"] == row["expected"] != row["fusion"]]
     return {
         "model": captured["model"],
         "dataset_sha256": captured["dataset_sha256"],
         "total": len(cases),
-        "llm_only": {key: llm[key] for key in ("correct", "accuracy", "macro_f1")},
-        "fusion": {key: fusion[key] for key in ("correct", "accuracy", "macro_f1")},
-        "fusion_fixed": [row["id"] for row in paired if row["llm_only"] != row["expected"] == row["fusion"]],
-        "fusion_broke": [row["id"] for row in paired if row["llm_only"] == row["expected"] != row["fusion"]],
+        "llm_only": {**accuracy_summary(llm["correct"], len(cases)), "macro_f1": llm["macro_f1"]},
+        "fusion": {**accuracy_summary(fusion["correct"], len(cases)), "macro_f1": fusion["macro_f1"]},
+        "groups": groups,
+        "paired_correctness_disagreements": {"fusion_only_correct": len(fixed), "llm_only_correct": len(broke)},
+        "fusion_fixed": fixed,
+        "fusion_broke": broke,
         "cases": paired,
     }
 

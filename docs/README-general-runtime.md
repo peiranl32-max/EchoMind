@@ -2,7 +2,7 @@
 
 本轮为 GeneralAgent 新增实际 LangChain `create_agent` 执行路径。LangChain 的模型节点、ToolNode、StructuredTool 和图路由负责循环推进，EchoMind middleware 保留权限、输入来源、预算、协议和终止检查。不是再包一层 SDK，也没有把原生循环藏在框架节点中重复执行。
 
-本文保留General迁移的详细说明。Billing与Technical现已接入同一共用循环，见 [README-role-runtime.md](README-role-runtime.md)。
+本文保留 General 迁移的详细说明。Billing 与 Technical 现已接入[共用执行循环](README-role-runtime.md)。
 
 ## 开关和范围
 
@@ -73,4 +73,4 @@ python -B -m pytest -p no:cacheprovider -q tests
 
 这些测试证明程序与接口行为，不能证明真实模型回答更好或一定遵守提示。未调用付费模型、未访问业务数据库、未改baseline。没有性能提升、供应商实测或生产部署结论。
 
-后续 MCP 协议接入将基础 Pydantic 升级为 2.12.5，以满足官方 MCP SDK 1.30.0 的最低版本要求；完整离线兼容结果见 README-mcp.md。内部工具导入路径统一改为 echomind_tools，避免与 SDK 的 mcp 包冲突。
+后续 MCP 协议接入将基础 Pydantic 升级为 2.12.5，以满足官方 MCP SDK 1.30.0 的最低版本要求。内部工具导入路径统一改为 `echomind_tools`，避免与 SDK 的 `mcp` 包冲突。[离线兼容结果](README-mcp.md#离线验证及限制)
