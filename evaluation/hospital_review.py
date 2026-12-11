@@ -249,6 +249,7 @@ def _judge_items(cases, rows):
         target[key] = row
     if requests.keys() != results.keys():
         raise ValueError("Saved chat inputs and results do not match.")
+    from workflows.hospital_guide_store import archived_guide
     from workflows.hospital_navigation import get_guide
 
     for key, step in synthetic.items():
@@ -268,11 +269,22 @@ def _judge_items(cases, rows):
         if not yieldable:
             yield key, "ineligible", None
             continue
+        sources = evidence.get("citation_sources", {})
+        if not isinstance(sources, dict):
+            raise ValueError("Invalid saved source snapshots.")
+        retrieved = {
+            ident for stage in evidence.get("trace", [])
+            if isinstance(stage, dict) and stage.get("stage") == "retrieve" and stage.get("backend") == "mcp-stdio"
+            and stage.get("status") == "matched" and isinstance(stage.get("source_ids"), list)
+            for ident in stage["source_ids"] if isinstance(ident, str)
+        }
         citations = []
         for reported in evidence.get("citations", []):
-            if not isinstance(reported, dict):
+            if not isinstance(reported, dict) or not isinstance(guide_id := reported.get("id"), str):
                 raise ValueError("Invalid saved citation.")
-            source = get_guide(reported.get("id", ""))
+            source = get_guide(guide_id)
+            if source is None:
+                source = archived_guide(reported, sources.get(guide_id) if guide_id in retrieved else None)
             if not source or any(reported.get(field) != source[field] for field in ("id", "title", "text")):
                 raise ValueError("A saved citation differs from the synthetic guide corpus.")
             citations.append({field: source[field] for field in ("id", "title", "text")})

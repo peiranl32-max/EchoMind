@@ -78,16 +78,22 @@ Invoke-RestMethod http://127.0.0.1:8012/health
 ## 实现
 
 - 集成版直接启用 LangGraph 调度和 LangChain 工具执行，沿用 EchoMind 的角色执行器和结构化引用校验。同轮查号和指南请求可并行分派，由 Composer 合成。启用 DeepSeek 时，模型请求也经 LangChain 适配器发送。
-- 标准 MCP stdio 子进程只提供只读的 `knowledge_search`，从独立的 ChromaDB 集合检索示例指南。检索前将问题收敛到固定指南主题。未命中固定主题时，最多发起两条检索并重排合并结果。返回内容须和内置来源一致才能引用。进程间传递的是检索词和固定指南正文，预约编号、对话和患者数据留在应用内。
+- 标准 MCP stdio 子进程只读检索 ChromaDB 中的示例指南和已发布的模拟运营文档。内置指南使用固定主题与重排，扩展文档使用本地检索和版本化来源校验。预约编号、用户原话和就诊资料留在应用内。
 - Booking Skills 存放在 [skills/hospital/](skills/hospital/)。修改后可调用 `POST /skills/reload` 热加载，`GET /skills` 查看已加载名称。每轮执行记录显示命中的 Skills。
 - Redis 按随机会话 ID 存放预约条件，并沿用 EchoMind 的工作记忆格式记录近期办理轮次。模型任务收到的是办理记录和当前条件。工作记忆记录由服务生成，用户自由输入不会写入工作记忆。
 - 页面可主动保存常用院区和科室，再用「按常用条件查号，日期是明天」调用。可用「上次查口腔科是什么时候？」回查同一会话中匹配的行政记录。摘要支持本地语义排序，最多保存 32 条，最后一次写入后保留 30 天。页面可清除摘要、常用条件与近期记录。
 - Redis 事务一起提交预约状态与余量。确认时再次检查号源，重复确认和取消不会重复扣减或释放。聊天只修改查询条件，确认、改期及取消通过对应按钮执行。改期请求包含原时段与预约修订号，防止旧页面覆盖已更新的预约。
 - 跨会话记忆需在浏览器中主动开启。开启后才将模拟查号条件写到该浏览器的匿名记忆，跨会话可查看记录和常用条件统计。统计不自动替用户选院区或科室。可随时清除并关闭，预约状态和本会话历史各自保留。
 - 跨设备可另建演示记忆账号。在第二个浏览器连接同一服务，提交访问码即可召回模拟查号和办理摘要。访问码仅存在请求头与当前浏览器，服务端存其散列。清除后旧访问码失效，预约状态继续按原会话隔离。Compose 默认只绑定本机，独立浏览器可用于演示设备隔离。
+- 历史语义召回用 ChromaDB 对 Redis 已授权的模拟行政摘要排序。例如先查口腔科和全科，再在新会话问「我上回找过牙科，当时是哪天？」。ChromaDB 只索引通用行政模板。开启跨会话记忆后可主动点击「更新预约偏好画像」。DeepSeek 只接收重复出现的模拟条件和计数，结果须与记录一致，同一版本复用缓存。本地模式展示统计。画像供用户查看，当前预约条件继续以用户选择为准。
 - `/monitor` 汇总角色、模型用量、降级、截断，以及会话请求的状态码和完整耗时。DeepSeek 连续 3 次失败会转入本地指南 30 秒。单个角色样本持续失败或变慢时，可单独切到本地，其他角色和预约事务继续处理。`/metrics` 导出 Prometheus 指标。
 - 可选将 `ECHOMIND_HOSPITAL_ALERT_WEBHOOK` 设为运维接收端 URL。设置后只发送新增告警代码，每次状态变化发送一次。留空时只在本地监控显示告警。
 - 每次回答包含请求 ID、协议状态、停止原因和路由信息。可用 `GET /sessions/{session_id}/trace/tools` 及 `GET /sessions/{session_id}/trace/tool/{request_id}` 排查历史记录。记录只对原会话可查，最多保留最近 200 次，进程重启后重新计数。
+- 集成 Compose 将脱敏路由决策写入 `booking-routing` 持久卷。仅记录请求随机 ID、意图、角色、分数和执行状态。回放使用线上同一决策函数，可用 `--threshold` 离线比较候选阈值，不改变线上策略。将 `ECHOMIND_HOSPITAL_ROUTING_LOG_DIR` 设为 `off` 可关闭日志。需要归档时只保留必要期间的记录。
+
+```powershell
+docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml exec -T app python -m evaluation.routing_policy.hospital /routing/events.jsonl
+```
 
 示例中的指南、院区、号源和确认单均属模拟。页面不要求填写就诊人资料。
 
@@ -100,8 +106,8 @@ $env:ECHOMIND_HOSPITAL_ADMIN_SECRET_PATH = 'C:\path\to\private\hospital-admin-to
 docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml -f deployment/compose.hospital-operations.yml up --build -d --wait
 ```
 
-- `/docs` 可查看接口与请求结构。使用 `Authorization: Bearer …` 调用 `GET /operations/knowledge/stats` 查看条目、版本和 MCP 缓存及熔断状态。使用 `POST /operations/knowledge/batch` 提交 JSON，或向 `POST /operations/knowledge/upload` 上传同格式的 UTF-8 JSON 文件。示例内容为 `{"guides":[{"topic":"cancel","notes":["check_receipt"]}]}`。运营补充从已审核的模拟行政条目中选取，原指南继续适用。版本化引用可回查，发布会使缓存失效。
-- 页面「模拟人工复核」提交后进入待审状态。操作员通过 `GET /operations/handoffs` 查看队列，以 `POST /operations/handoffs/{task_id}/review` 提交 `revision` 和 `decision`，用户刷新后可继续或查看终止状态。状态存在 Redis 中，应用重启后可续办。复核只推进模拟行政任务，预约事务继续通过原按钮办理。
+- `/docs` 可查看接口与请求结构。使用 `Authorization: Bearer …` 调用 `GET /operations/knowledge/stats` 查看条目、版本和 MCP 状态。使用 `POST /operations/knowledge/batch` 提交原有 `guides`，或提交 `{"documents":[{"title":"丁香走廊便民雨伞归还","content":"示例医院便民雨伞归还点设在丁香走廊。","topic":"navigation"}]}`。`POST /operations/knowledge/upload` 接受 UTF-8 `.txt`、`.md`、`.json` 文件。上传前须确认内容为可公开的模拟行政资料。发布后可在页面查询并查看版本化原文，历史引用保留原版本。
+- 启用模拟运营后，可以从页面主动申请复核，也可以在对话说「抢号失败，帮我核对一下号源」。助手会补问缺少的院区、科室和日期。依赖临时失败时记录核对进度，可刷新后重试。操作员通过 `GET /operations/handoffs` 查看队列，以 `POST /operations/handoffs/{task_id}/review` 提交 `revision` 和 `decision`，用户刷新后可继续或查看终止状态。状态存在 Redis 中。复核只处理模拟行政任务，预约事务继续通过原按钮办理。
 
 ## 验证
 

@@ -2,29 +2,25 @@
 
 import json
 import os
+from datetime import date as Date
 from hmac import compare_digest
 from pathlib import Path
-from time import time
 from typing import Literal
-from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
-from redis.exceptions import RedisError, WatchError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
-from typing_extensions import TypedDict
 
-from workflows.hospital_guide_store import NOTE_CODES
+from workflows.hospital_guide_store import MAX_DOCUMENT_LENGTH, MAX_DOCUMENTS, MAX_TITLE_LENGTH, NOTE_CODES
+from workflows.hospital_handoffs import HospitalHandoffs, durable_handoff
 
 
-_PREFIX = "echomind:hospital-demo:v1:handoff:"
-_QUEUE = _PREFIX + "queue"
-_TTL = 7 * 24 * 60 * 60
 _UPLOAD_LIMIT = 16_384
-_REASONS = {"booking_state": "核对预约状态", "slot_conflict": "核对号源冲突", "guidance_question": "核对办理指南"}
+_DOCUMENT_UPLOAD_LIMIT = 262_144
+_GuideTopic = Literal["navigation", "availability", "booking", "cancel", "reschedule", "visit"]
 
 
 def read_operations_token():
@@ -45,7 +41,7 @@ class _Input(BaseModel):
 
 
 class _GuideInput(_Input):
-    topic: Literal["navigation", "availability", "booking", "cancel", "reschedule", "visit"]
+    topic: _GuideTopic
     notes: list[
         Literal["confirm_fields", "check_receipt", "ask_review", "recheck_slots", "restore_on_device"]
     ] = Field(min_length=1, max_length=3)
@@ -53,6 +49,16 @@ class _GuideInput(_Input):
 
 class _GuideBatch(_Input):
     guides: list[_GuideInput] = Field(min_length=1, max_length=6)
+
+
+class _DocumentInput(_Input):
+    title: str = Field(min_length=1, max_length=MAX_TITLE_LENGTH)
+    content: str = Field(min_length=1, max_length=MAX_DOCUMENT_LENGTH)
+    topic: _GuideTopic = "navigation"
+
+
+class _DocumentBatch(_Input):
+    documents: list[_DocumentInput] = Field(min_length=1, max_length=MAX_DOCUMENTS)
 
 
 class _HandoffInput(_Input):
@@ -68,121 +74,15 @@ class _Review(_Resume):
     decision: Literal["continue", "stop"]
 
 
-class _HandoffTransition(TypedDict):
-    status: str
-    event: str
-    decision: str | None
+class _HandoffFields(_Resume):
+    campus: str | None = Field(default=None, min_length=1, max_length=40)
+    department: str | None = Field(default=None, min_length=1, max_length=40)
+    date: Date | None = None
 
 
-def _transition(state):
-    edge = {
-        ("waiting_review", "continue"): ("ready", "continue"),
-        ("waiting_review", "stop"): ("stopped", "stop"),
-        ("ready", "resume"): ("completed", "continue"),
-    }.get((state["status"], state["event"]))
-    return {"status": edge[0], "decision": edge[1]} if edge else {}
-
-
-def _handoff_graph():
-    graph = StateGraph(_HandoffTransition)
-    graph.add_node("administrative_transition", _transition)
-    graph.add_edge(START, "administrative_transition")
-    graph.add_edge("administrative_transition", END)
-    return graph.compile()
-
-
-def _view(task):
-    return {key: task[key] for key in ("id", "status", "revision", "reason", "summary", "decision", "simulation")}
-
-
-class HospitalHandoffs:
-    """Use Redis revisions for the checkpoints and operator queue; paths are simulation only."""
-
-    def __init__(self, redis):
-        self.redis = redis
-        self.graph = _handoff_graph()
-
-    @staticmethod
-    def _task(raw, session=None):
-        task = json.loads(raw) if raw else None
-        if task is None or (session is not None and session != task["session"]):
-            raise HTTPException(404, "未找到此模拟复核任务。")
-        return task
-
-    async def start(self, session, reason, state, request_id):
-        task_id = str(uuid5(NAMESPACE_URL, f"{_PREFIX}{session}/{request_id}") if request_id else uuid4())
-        task_key = _PREFIX + task_id
-        context = state["context"]
-        appointment = state["appointment"] or {}
-        task = {
-            "id": task_id, "session": session, "status": "waiting_review", "revision": 0,
-            "reason": reason, "decision": None, "simulation": True,
-            "summary": {
-                "request": _REASONS[reason],
-                "context": {name: context[name] for name in ("campus", "department", "date") if context.get(name)},
-                "appointment_status": appointment.get("status", "none"),
-            },
-        }
-        now = time()
-        async with self.redis.pipeline(transaction=True) as pipe:
-            await pipe.watch(task_key)
-            previous = await pipe.get(task_key)
-            if previous:
-                old = self._task(previous, session)
-                if old["reason"] != reason:
-                    raise HTTPException(409, "同一请求编号已用于另外一项复核。")
-                return _view(old)
-            pipe.multi()
-            pipe.set(task_key, json.dumps(task, ensure_ascii=False), ex=_TTL)
-            pipe.zremrangebyscore(_QUEUE, "-inf", now)
-            pipe.zadd(_QUEUE, {task_id: now + _TTL})
-            await pipe.execute()
-        return _view(task)
-
-    async def status(self, task_id, session):
-        return _view(self._task(await self.redis.get(_PREFIX + task_id), session))
-
-    async def queue(self):
-        # Terminal tasks remain individually readable until expiry, outside the review queue.
-        ids = await self.redis.zrevrangebyscore(_QUEUE, "+inf", time(), start=0, num=50)
-        if not ids:
-            return []
-        raw = await self.redis.mget([_PREFIX + (key.decode("ascii") if isinstance(key, bytes) else key) for key in ids])
-        return [_view(task) for entry in raw if entry and (task := json.loads(entry))["status"] == "waiting_review"]
-
-    async def advance(self, task_id, revision, event, session=None):
-        task_key = _PREFIX + task_id
-        async with self.redis.pipeline(transaction=True) as pipe:
-            await pipe.watch(task_key)
-            task = self._task(await pipe.get(task_key), session)
-            if task["revision"] == revision + 1 and task.get("last_event") == event:
-                return _view(task)
-            if task["revision"] != revision:
-                raise HTTPException(409, "复核任务已更新，请先读取最新状态。")
-            transition = await self.graph.ainvoke({"status": task["status"], "event": event})
-            if transition["status"] == task["status"]:
-                raise HTTPException(409, "当前状态无法执行该复核操作。")
-            task.update(status=transition["status"], decision=transition["decision"], revision=revision + 1,
-                        last_event=event)
-            pipe.multi()
-            pipe.set(task_key, json.dumps(task, ensure_ascii=False), ex=_TTL)
-            pipe.zrem(_QUEUE, task_id)
-            await pipe.execute()
-        return _view(task)
-
-
-async def _durable(coroutine):
-    try:
-        return await coroutine
-    except WatchError as error:
-        raise HTTPException(409, "复核任务同时被更新，请先读取最新状态。") from error
-    except RedisError as error:
-        raise HTTPException(503, "模拟复核存储暂不可用。") from error
-
-
-def create_operations_router(*, booking, redis, admin_token, guides, after_publish=None, search_status=None):
+def create_operations_router(*, booking, redis, admin_token, guides, after_publish=None, search_status=None, handoffs=None):
     router = APIRouter(tags=["simulated hospital operations"])
-    tasks = HospitalHandoffs(redis) if admin_token else None
+    tasks = (handoffs or HospitalHandoffs(redis, booking=booking)) if admin_token else None
 
     def enabled():
         if tasks is None:
@@ -220,30 +120,57 @@ def create_operations_router(*, booking, redis, admin_token, guides, after_publi
             after_publish()
         return {"published": records, "simulation": True}
 
+    async def publish_documents(value):
+        try:
+            batch = _DocumentBatch.model_validate(value)
+        except ValidationError as error:
+            raise HTTPException(422, "文档需提供标题、正文和可选预约主题。") from error
+        try:
+            records = await run_in_threadpool(managed().import_documents, [entry.model_dump() for entry in batch.documents])
+        except ValueError as error:
+            raise HTTPException(422, "文档须为可公开的模拟运营资料，且符合标题和正文长度限制。") from error
+        except RuntimeError as error:
+            raise HTTPException(503, "运营文档存储暂不可用。") from error
+        if after_publish:
+            after_publish()
+        return {"published": records, "added_chunks": len(records), "simulation": True}
+
     async def read_body(request, limit):
         body = bytearray()
         async for part in request.stream():
             if len(body) + len(part) > limit:
-                raise HTTPException(413, "运营指南文件超过 16 KiB。")
+                raise HTTPException(413, "运营导入文件超过大小限制。")
             body.extend(part)
         return bytes(body)
 
     async def parse_batch(contents):
         try:
-            batch = _GuideBatch.model_validate_json(contents)
+            value = json.loads(contents.decode("utf-8-sig"))
+        except (UnicodeError, ValueError) as error:
+            if len(contents) > _UPLOAD_LIMIT:
+                raise HTTPException(413, "超出旧版运营指南 JSON 文件大小限制。") from error
+            raise HTTPException(422, "请提交符合格式的 UTF-8 运营 JSON。") from error
+        if isinstance(value, list):
+            return await publish_documents({"documents": value})
+        if isinstance(value, dict) and "documents" in value:
+            return await publish_documents(value)
+        if len(contents) > _UPLOAD_LIMIT:
+            raise HTTPException(413, "运营指南文件超过 16 KiB。")
+        try:
+            batch = _GuideBatch.model_validate(value)
         except ValidationError as error:
             raise HTTPException(422, "请提交符合格式的运营指南 JSON。") from error
         return await publish(batch)
 
     @router.post("/operations/knowledge/batch", dependencies=[Depends(operator)])
     async def knowledge_batch(request: Request):
-        return await parse_batch(await read_body(request, _UPLOAD_LIMIT))
+        return await parse_batch(await read_body(request, _DOCUMENT_UPLOAD_LIMIT))
 
     @router.post("/operations/knowledge/upload", dependencies=[Depends(operator)])
-    async def knowledge_upload(request: Request):
+    async def knowledge_upload(request: Request, topic: _GuideTopic = "navigation"):
         if not request.headers.get("content-type", "").lower().startswith("multipart/form-data;"):
             raise HTTPException(415, "请用 multipart/form-data 上传运营指南文件。")
-        body = await read_body(request, _UPLOAD_LIMIT + 1024)
+        body = await read_body(request, _DOCUMENT_UPLOAD_LIMIT + 8192)
 
         async def parts():
             yield body
@@ -251,41 +178,69 @@ def create_operations_router(*, booking, redis, admin_token, guides, after_publi
         try:
             form = await MultiPartParser(request.headers, parts(), max_files=1, max_fields=0).parse()
         except MultiPartException as error:
-            raise HTTPException(422, "请用 file 字段上传一份 UTF-8 运营指南 JSON。") from error
+            raise HTTPException(422, "请用 file 字段上传一份 UTF-8 的 TXT、MD 或 JSON 文件。") from error
         try:
             file = form.get("file")
             if not isinstance(file, UploadFile):
-                raise HTTPException(422, "请用 file 字段上传一份 UTF-8 运营指南 JSON。")
-            contents = await file.read(_UPLOAD_LIMIT + 1)
+                raise HTTPException(422, "请用 file 字段上传一份 UTF-8 的 TXT、MD 或 JSON 文件。")
+            filename = Path((file.filename or "").replace("\\", "/"))
+            contents = await file.read(_DOCUMENT_UPLOAD_LIMIT + 1)
         finally:
             await form.close()
-        if len(contents) > _UPLOAD_LIMIT:
-            raise HTTPException(413, "运营指南文件超过 16 KiB。")
-        return await parse_batch(contents)
+        if len(contents) > _DOCUMENT_UPLOAD_LIMIT:
+            raise HTTPException(413, "运营导入文件超过大小限制。")
+        suffix = filename.suffix.lower()
+        if suffix == ".json":
+            return await parse_batch(contents)
+        if suffix in (".txt", ".md"):
+            try:
+                text = contents.decode("utf-8-sig")
+            except UnicodeError as error:
+                raise HTTPException(422, "文件必须是 UTF-8 文本。") from error
+            return await publish_documents({"documents": [{"title": filename.stem, "content": text, "topic": topic}]})
+        raise HTTPException(415, "请上传 TXT、MD 或 JSON 文件。")
 
     @router.post("/sessions/{session_id}/handoffs", status_code=201)
     async def start_handoff(session_id: UUID, body: _HandoffInput):
         enabled()
         session = str(session_id)
         state = await run_in_threadpool(booking.state, session)
-        return await _durable(tasks.start(session, body.reason, state, body.request_id))
+        return await durable_handoff(tasks.start(session, body.reason, state, body.request_id))
+
+    @router.get("/sessions/{session_id}/handoffs/current")
+    async def current_handoff(session_id: UUID):
+        enabled()
+        session = str(session_id)
+        await run_in_threadpool(booking.state, session)
+        return {"task": await durable_handoff(tasks.current(session))}
 
     @router.get("/sessions/{session_id}/handoffs/{task_id}")
     async def read_handoff(session_id: UUID, task_id: UUID):
         enabled()
-        return await _durable(tasks.status(str(task_id), str(session_id)))
+        return await durable_handoff(tasks.status(str(task_id), str(session_id)))
 
     @router.post("/sessions/{session_id}/handoffs/{task_id}/resume")
     async def resume_handoff(session_id: UUID, task_id: UUID, body: _Resume):
         enabled()
-        return await _durable(tasks.advance(str(task_id), body.revision, "resume", str(session_id)))
+        return await durable_handoff(tasks.advance(str(task_id), body.revision, "resume", str(session_id)))
+
+    @router.post("/sessions/{session_id}/handoffs/{task_id}/fields")
+    async def supply_handoff_fields(session_id: UUID, task_id: UUID, body: _HandoffFields):
+        enabled()
+        fields = body.model_dump(mode="json", exclude={"revision"}, exclude_none=True)
+        return await durable_handoff(tasks.supply_fields(str(task_id), body.revision, str(session_id), fields))
+
+    @router.post("/sessions/{session_id}/handoffs/{task_id}/retry")
+    async def retry_handoff(session_id: UUID, task_id: UUID, body: _Resume):
+        enabled()
+        return await durable_handoff(tasks.retry(str(task_id), body.revision, str(session_id)))
 
     @router.get("/operations/handoffs", dependencies=[Depends(operator)])
     async def handoff_queue():
-        return {"tasks": await _durable(tasks.queue()), "simulation": True}
+        return {"tasks": await durable_handoff(tasks.queue()), "simulation": True}
 
     @router.post("/operations/handoffs/{task_id}/review", dependencies=[Depends(operator)])
     async def review_handoff(task_id: UUID, body: _Review):
-        return await _durable(tasks.advance(str(task_id), body.revision, body.decision))
+        return await durable_handoff(tasks.advance(str(task_id), body.revision, body.decision))
 
     return router

@@ -9,6 +9,8 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from workflows.hospital_guide_store import DOCUMENT_ID_PATTERN, archived_guide
+
 
 FIXTURE = Path(__file__).with_name("hospital_cases.json")
 HOLDOUT = Path(__file__).with_name("hospital_holdout_cases.json")
@@ -23,7 +25,8 @@ TRACE_FIELDS = {
               "provider", "model_calls", "orchestration_backend", "execution_backend", "skills"),
     "memory": ("backend", "changed_fields"),
     "working_memory": ("backend", "status", "prior_turns"),
-    "history_memory": ("backend", "status", "summary_used", "summary_count", "preference_fields", "recall"),
+    "history_memory": ("backend", "status", "summary_used", "summary_count", "preference_fields", "recall",
+                       "recall_backend"),
     "retrieve": ("agent", "role", "backend", "store", "status", "source_ids", "query_count", "reranked",
                  "model_reranked"),
     "tool": ("agent", "name", "success", "latency_ms"),
@@ -34,6 +37,7 @@ TRACE_FIELDS = {
     "composer": ("primary_agent", "supporting_agents", "status", "source_ids", "provider",
                  "model_calls", "response_complete", "intent_count"),
     "protocol": ("status", "response_complete", "truncated", "stop_reason"),
+    "handoff": ("status", "reason"),
 }
 OPS = {
     "search": ("POST", "/search", 200),
@@ -288,6 +292,24 @@ def run_case(client, log, case, base_values, remaining_calls, *, live, require_s
             observed_calls = model_calls(trace)
             calls += observed_calls
             actual = evidence(reply, trace)
+            missing_snapshot = False
+            if op == "chat":
+                snapshots = {}
+                citations = {item["id"]: item for item in actual["citations"]
+                             if isinstance(item["id"], str) and DOCUMENT_ID_PATTERN.fullmatch(item["id"])}
+                for guide_id, citation in citations.items():
+                    try:
+                        snapshot = request(client, "GET", f"/guides/{guide_id}", 200)
+                    except (httpx.HTTPError, RuntimeError, ValueError):
+                        missing_snapshot = True
+                        continue
+                    verified = archived_guide(citation, snapshot)
+                    if verified is None or any(citation[key] != verified[key] for key in ("id", "title", "text")):
+                        missing_snapshot = True
+                    else:
+                        snapshots[guide_id] = snapshot
+                if snapshots:
+                    actual["citation_sources"] = snapshots
             if expected.get("same_booking"):
                 actual["same_booking"] = values.get("$booking_id") is not None and (
                     (reply.get("appointment") or {}).get("id") == values["$booking_id"]
@@ -298,6 +320,8 @@ def run_case(client, log, case, base_values, remaining_calls, *, live, require_s
             if "contains_all" in expected:
                 resolved["contains_all"] = [values.get(term, term) for term in expected["contains_all"]]
             errors = checks(resolved, actual, live)
+            if missing_snapshot:
+                errors.append("citation_source_unverified")
             if require_stack and case_id == "H06" and op == "chat":
                 errors.extend(integration_failures(trace))
             if require_stack and case_id == "H20" and not any(

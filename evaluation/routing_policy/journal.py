@@ -35,22 +35,22 @@ def number(value, minimum=0, maximum=None):
     return value if value >= minimum and (maximum is None or value <= maximum) else None
 
 
-def fingerprint():
+def fingerprint(files=('agents/agent_orchestrator.py','agents/request_scope.py','agents/graph_orchestrator.py')):
     root = Path(__file__).resolve().parents[2]
     digest = hashlib.sha256()
-    for name in ('agents/agent_orchestrator.py','agents/request_scope.py','agents/graph_orchestrator.py'):
+    for name in files:
         digest.update((root/name).read_bytes())
     return digest.hexdigest()
 
 
 class Journal:
     """One writer process per directory; one bounded O_APPEND write under a thread lock."""
-    def __init__(self, directory):
+    def __init__(self, directory, *, code_hash=None):
         self.directory = Path(directory).resolve()
         self.directory.mkdir(parents=True, exist_ok=True)
         self.lock = threading.RLock()
         self.errors = 0
-        self.code_hash = fingerprint()
+        self.code_hash = code_hash if code_hash is not None else fingerprint()
 
     def append(self, event, filename='events.jsonl'):
         if filename not in ('events.jsonl','feedback.jsonl'):

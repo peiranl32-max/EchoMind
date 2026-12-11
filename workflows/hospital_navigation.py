@@ -12,7 +12,7 @@ from time import monotonic
 
 from echomind_tools.protocol import MCPToolError
 from echomind_tools.tool_manager import CircuitBreaker, CircuitState
-from workflows.hospital_guide_store import COLLECTION, HospitalGuideStore
+from workflows.hospital_guide_store import COLLECTION, DOCUMENT_COLLECTION, DOCUMENT_ID_PATTERN, HospitalGuideStore
 
 
 logger = logging.getLogger(__name__)
@@ -291,7 +291,11 @@ class HospitalGuideSearch:
         chroma = knowledge_base._client
         store = (chroma.get_collection(cls.MANAGED_COLLECTION, embedding_function=None) if readonly
                  else chroma.get_or_create_collection(cls.MANAGED_COLLECTION, embedding_function=None))
-        return cls(knowledge_base, HospitalGuideStore(store))
+        documents = (chroma.get_collection(DOCUMENT_COLLECTION, embedding_function=None) if readonly
+                     else chroma.get_or_create_collection(
+                         DOCUMENT_COLLECTION, embedding_function=None, metadata={"hnsw:space": "cosine"},
+                     ))
+        return cls(knowledge_base, HospitalGuideStore(store, documents, HospitalGuideEmbedding()))
 
     def citation(self, guide_id):
         standard = get_guide(guide_id)
@@ -314,6 +318,11 @@ class HospitalGuideSearch:
     async def search_handler(self, params, context):
         query = params["query"]
         terms = query.split()
+        if self.managed is not None and 1 <= len(terms) <= 2 and all(DOCUMENT_ID_PATTERN.fullmatch(term) for term in terms):
+            return [
+                {"content": match["text"], "title": match["title"], "managed_id": guide_id}
+                for guide_id in terms if (match := await asyncio.to_thread(self.managed.citation, guide_id))
+            ]
         if query not in _INDEXED_QUERIES and (not terms or set(terms) - _GUIDE_TERMS):
             raise HospitalGuideUnavailable("查询必须来自挂号指南词表。")
         results = await self.knowledge_base.search_handler(params, context)
@@ -418,7 +427,38 @@ class HospitalMCPGuideSearch:
     async def retrieve(self, message, intent="navigation"):
         return (await self.retrieve_with_evidence(message, intent)).citations
 
-    async def retrieve_with_evidence(self, message, intent="navigation", *, model_order=(), exact=False):
+    async def _append_managed(self, citations, batches, topic, message, *, include_documents, intent):
+        citations.extend(await self._supplement(batches, topic))
+        if self._managed is None or not include_documents or topic == "scope":
+            return 0
+        from workflows.hospital_language import outside_hospital_scope
+
+        if outside_hospital_scope(message):
+            return 0
+        # Keep free-form search inside the application. Only document identifiers cross MCP.
+        cleaned = re.sub(r"(?:https?://|www\.)\S+|[\w.+-]+@[\w.-]+|\d+", " ", message).strip()
+        if not cleaned:
+            return 0
+        attempts = 0
+        try:
+            matches = await asyncio.to_thread(
+                self._managed.search_documents, cleaned, topic=None if intent == "navigation" else topic, limit=2,
+            )
+            if not matches:
+                return attempts
+            attempts += 1
+            hits = await self._search(" ".join(record["id"] for record in matches))
+        except Exception as error:
+            logger.warning("Optional hospital document retrieval failed (%s)", type(error).__name__)
+            return attempts
+        for match in matches:
+            if any(hit.get("managed_id") == match["id"] and hit.get("title") == match["title"]
+                   and hit.get("content") == match["text"] for hit in hits):
+                citations.append(match)
+        return attempts
+
+    async def retrieve_with_evidence(self, message, intent="navigation", *, model_order=(), exact=False,
+                                     include_documents=True):
         query, anchor = _guide_query(message, intent, public_terms_only=True, exact=exact)
         queries = [query]
         if not anchor:
@@ -441,8 +481,9 @@ class HospitalMCPGuideSearch:
 
         if anchor:
             citations = _verified_citations(batches[0], anchor)
-            citations.extend(await self._supplement(batches, anchor))
-            return MCPGuideResult(citations, len(queries), False)
+            extra = await self._append_managed(citations, batches, anchor, message,
+                                               include_documents=include_documents, intent=intent)
+            return MCPGuideResult(citations, len(queries) + extra, False)
 
         ranks = {}
         for items in batches:
@@ -456,8 +497,10 @@ class HospitalMCPGuideSearch:
         best = next((guide_id for guide_id in verified_order if guide_id in ranks), None)
         if best is None:
             best = max(ranks, key=lambda guide_id: (scores[guide_id], ranks[guide_id]))
-        citations = [_GUIDES[best].citation(best), *await self._supplement(batches, best)]
-        return MCPGuideResult(citations, len(queries), True, bool(verified_order))
+        citations = [_GUIDES[best].citation(best)]
+        extra = await self._append_managed(citations, batches, best, message,
+                                           include_documents=include_documents, intent=intent)
+        return MCPGuideResult(citations, len(queries) + extra, True, bool(verified_order))
 
 
 @asynccontextmanager

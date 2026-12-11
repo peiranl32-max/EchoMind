@@ -19,6 +19,7 @@ from agents.tools import make_tool
 from core.intent_recognizer import IntentCategory, UrgencyLevel
 from core.llm_utils import extract_text_content
 from core.role_executor import role_runner
+from evaluation.routing_policy.hospital import ROLES as JOURNAL_ROLES, record_route, select_route
 from workflows.hospital_booking import CAMPUSES, DEPARTMENTS
 from workflows.hospital_language import can_reroute_guide, interpret_hospital_chat, outside_hospital_scope, public_intent_terms
 from workflows.hospital_navigation import MCPGuideResult, get_guide, guide_rewrite_candidates, retrieve_guidance
@@ -80,6 +81,7 @@ class _HospitalRequest(Request):
     executor_role: str | None = None
     route_peer: AgentType | None = None
     route_confidence: float = 1.0
+    document_intents: tuple[str, ...] = ()
 
 
 class _HospitalAgent(BaseAgent):
@@ -208,7 +210,8 @@ class _GuideTransport:
 
 class HospitalAgents:
     def __init__(self, retrieve=None, *, retrieval_backend="lexical", deepseek_client=None,
-                 deepseek_model="deepseek-flash", role_models=None, integrated=False, skill_manager=None):
+                 deepseek_model="deepseek-flash", role_models=None, integrated=False, skill_manager=None,
+                 routing_journal=None, managed_documents=False):
         self.integrated = integrated
         self._retrieve = retrieve if retrieve is not None else retrieve_guidance
         self._retrieval_backend = retrieval_backend
@@ -224,6 +227,8 @@ class HospitalAgents:
         self.model_available = None
         self.role_model_allowed = None
         self.route_role_scores = None
+        self._hospital_journal = routing_journal
+        self._managed_documents = managed_documents
         transport = _GuideTransport()
 
         agents = {}
@@ -274,6 +279,8 @@ class HospitalAgents:
             options = {"model_order": req.retrieval_model_order} if req.retrieval_model_order else {}
             if exact and self._retrieval_backend == "mcp-stdio":
                 options["exact"] = True
+            if self._managed_documents:
+                options["include_documents"] = intent in req.document_intents
             if exact and self._retrieve is retrieve_guidance:
                 raw = [get_guide(intent)]
             else:
@@ -315,13 +322,15 @@ class HospitalAgents:
                   allow_retrieval_model=True):
         _, public_role, role, task = _ROLES[intent]
         support = tuple(dict.fromkeys(x for x in supporting_intents if x in _ROLES and x != intent))
-        peer, route_confidence = None, 1.0
-        if not support and message is None and can_reroute_guide(question, intent):
-            penalties = self.route_role_scores() if self.route_role_scores is not None else {}
-            if penalties.get("navigation", 0) >= 0.5 and penalties.get("availability", 0) < 0.5:
-                peer = AgentType.TECHNICAL
-                public_role, role = _ROLES["availability"][1:3]
-            route_confidence -= penalties.get(public_role, 0)
+        eligible = not support and message is None and can_reroute_guide(question, intent)
+        scores = self.route_role_scores() if eligible and self.route_role_scores is not None else {}
+        features = {"intent": intent, "supporting_intents": support, "eligible": eligible,
+                    "penalties": {name: score for name, score in scores.items() if name in JOURNAL_ROLES}}
+        selection = select_route(**features)
+        peer = None
+        if selection["primary"] != public_role:
+            peer = AgentType.TECHNICAL
+            public_role, role = _ROLES["availability"][1:3]
         guide_only = self._deepseek_client is not None and message is None and not outside_hospital_scope(question)
         terms = public_intent_terms(question) if guide_only else []
         model_order, retrieval_model = (), None
@@ -335,7 +344,8 @@ class HospitalAgents:
             intent=IntentCategory.QUERY, intent_group="hospital", urgency=UrgencyLevel.LOW,
             hospital_intent=intent, question=question, trusted_message=message, supporting_intents=support,
             retrieval_model_order=model_order, route_peer=peer, request_id=str(uuid4()),
-            exact_queries=bool(support), route_confidence=route_confidence,
+            exact_queries=bool(support), route_confidence=selection["confidence"],
+            document_intents=(intent, *support) if message is None else support,
         )
         result = await self._orchestrator.run(req)
         agent_name = _ROLE_NAMES[result.agent_type]
@@ -383,6 +393,8 @@ class HospitalAgents:
                 public_role,
             )
             trace.append(model_trace)
+        record_route(self._hospital_journal, result.request_id, features, trace[0], complete=complete,
+                     truncated=any(item.get("stop_reason") == "max_tokens" for item in trace))
         return {
             "agent": agent_name,
             "message": answer,

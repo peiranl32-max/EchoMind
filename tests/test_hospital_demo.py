@@ -267,6 +267,8 @@ def test_integrated_provider_uses_configured_file_only_in_deepseek_mode(monkeypa
     monkeypatch.setattr(redis.Redis, "from_url", lambda *_, **__: SimpleNamespace(ping=lambda: True))
     monkeypatch.setattr(AsyncRedis, "from_url", lambda *_, **__: object())
     monkeypatch.setattr(HospitalGuideSearch, "open", lambda **_: SimpleNamespace(retrieve=lambda *_: []))
+    monkeypatch.setattr("memory.hospital_memory.HospitalHistoryIndex.open", lambda **_: None)
+    monkeypatch.delenv("ECHOMIND_HOSPITAL_ROUTING_LOG_DIR", raising=False)
     @asynccontextmanager
     async def mcp_backend(*_):
         yield SimpleNamespace(protocol_version="offline-test-protocol")
@@ -291,7 +293,7 @@ def test_integrated_provider_uses_configured_file_only_in_deepseek_mode(monkeypa
     assert status["mode"] == "integrated"
     assert status["stack"] == {
         "agent_executor": "langchain", "orchestrator": "langgraph", "knowledge": "mcp-stdio",
-        "mcp_protocol_version": "offline-test-protocol", "skills": "dynamic",
+        "mcp_protocol_version": "offline-test-protocol", "skills": "dynamic", "routing_journal": "disabled",
     }
     if provider == "local":
         assert "chat_provider" not in status

@@ -46,9 +46,20 @@ jobs:
           npm --prefix scripts/hospital-acceptance ci
           npm --prefix scripts/hospital-acceptance exec -- playwright install --with-deps chromium
       - name: Start isolated simulated hospital
-        run: docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml up --build -d --wait --wait-timeout 90
+        run: |
+          operator_token_file="$RUNNER_TEMP/hospital-browser-operator"
+          (umask 077 && openssl rand -hex 32 > "$operator_token_file")
+          echo "ECHOMIND_HOSPITAL_ADMIN_SECRET_PATH=$operator_token_file" >> "$GITHUB_ENV"
+          echo "ECHOMIND_HOSPITAL_BROWSER_ADMIN_TOKEN_FILE=$operator_token_file" >> "$GITHUB_ENV"
+          ECHOMIND_HOSPITAL_ADMIN_SECRET_PATH="$operator_token_file" docker compose --env-file deployment/compose.defaults \
+            -f deployment/compose.hospital-demo.yml -f deployment/compose.hospital-operations.yml up --build -d --wait --wait-timeout 90
       - name: Run browser acceptance without model calls
         run: npm --prefix scripts/hospital-acceptance run acceptance
+      - name: Replay persisted routing decisions
+        run: |
+          docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml \
+            exec -T app python -m evaluation.routing_policy.hospital /routing/events.jsonl > replay.json
+          jq -e '.matched > 0 and .changed == 0 and .invalid_rows == 0' replay.json
       - name: Report health and logs on failure
         if: failure()
         run: docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml logs --no-color --tail=100

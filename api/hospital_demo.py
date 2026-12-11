@@ -127,7 +127,8 @@ def _memory_profile_key(request: Request):
 
 def create_app(booking: HospitalBooking | None = None, *, agents=None, working_redis=None, lifespan=None,
                long_memory=None, public_schedule=None, public_guides=None, skill_manager=None,
-               runtime_status=None, alert_webhook=None, guide_by_id=get_guide, operations=None, model_config=None) -> FastAPI:
+               runtime_status=None, alert_webhook=None, guide_by_id=get_guide, operations=None, model_config=None,
+               handoffs=None) -> FastAPI:
     service = booking if booking is not None else HospitalBooking()
     monitor = HospitalMonitor()
 
@@ -181,7 +182,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
 
     def result(state, intent, message=None, *, slots=None, alternative_slots=None, tools=(), question="",
                changed_fields=(), supporting_intents=(), plan_trace=None, admin_memory=None,
-               requested_daypart=None, profile_key=None):
+               requested_daypart=None, profile_key=None, handoff=None):
         started = monotonic()
         if agents is None:
             advice = grounded_advice(question, intent)
@@ -214,6 +215,8 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
             *([plan_trace] if plan_trace else []),
             *response["trace"],
             *({"stage": "tool", "name": tool} for tool in tools),
+            *([{"stage": "handoff", "status": handoff["status"], "reason": handoff["reason"]}]
+              if handoff else []),
         ]
         monitor.record(trace, (monotonic() - started) * 1000)
         protocol = next((item for item in trace if item["stage"] == "protocol"), {})
@@ -245,6 +248,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
             "fallback_used": any(item.get("status") != "ok" for item in model_stages)
             or any(item.get("status") == "monitor_fallback" for item in trace),
             "trace": trace,
+            **({"handoff": handoff} if handoff else {}),
         }
 
     async def read_admin_memory(session_key, intent=None, action=None, query="", match_context=False, profile_key=None):
@@ -309,6 +313,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
             "stage": "history_memory", "status": admin_status,
             "summary_used": bool(admin["summaries"]), "preference_fields": sorted(admin["preferences"]),
             "recall": admin.get("recall", "recent"),
+            "recall_backend": admin.get("recall_backend", "redis"),
         })
         return report
 
@@ -496,6 +501,24 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
             raise HTTPException(503, "暂时无法创建演示记忆账号。") from exc
         return JSONResponse({"key": key}, status_code=201, headers={"Cache-Control": "no-store"})
 
+    @app.post("/memory/profile/refresh")
+    async def refresh_memory_profile(request: Request):
+        key = _memory_profile_key(request)
+        if key is None:
+            raise HTTPException(400, "请先开启跨会话记忆。")
+        if long_memory is None:
+            raise HTTPException(503, "跨会话记忆暂不可用。")
+        try:
+            report = await long_memory.refresh_profile(key)
+        except (RedisError, ValueError):
+            raise HTTPException(503, "跨会话记忆暂不可用。") from None
+        if report.get("model_calls"):
+            model = {name: report[name] for name in ("model_calls", "usage", "stop_reason") if name in report}
+            monitor.record([{"stage": "model", "agent": "memory", "purpose": "profile",
+                             "status": "ok" if report["status"] == "generated" else report["status"], **model}],
+                           0, chat_response=False)
+        return JSONResponse(report, headers={"Cache-Control": "no-store"})
+
     @app.get("/memory/accounts/current", status_code=204)
     async def verify_memory_account(request: Request):
         key = _memory_profile_key(request)
@@ -598,6 +621,13 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
             rule_patch = _changes(hospital_lookup_text(request.message), catalog)
         except ValueError as exc:
             rule_error = str(exc)
+        if handoffs is not None:
+            task_reply = from_thread.run(handoffs.chat_turn, session_key, request.message, state, rule_patch, rule_error)
+            if task_reply is not None:
+                task, reply = task_reply
+                return result(state, "navigation", reply, profile_key=profile_key, handoff=task,
+                              plan_trace={"stage": "intent", "intent": "navigation", "status": "handoff",
+                                          "model_calls": 0})
         admin_memory = None
         if agents is not None and hasattr(agents, "interpret"):
             from memory.hospital_memory import historical_search_query
@@ -661,9 +691,10 @@ def create_integrated_app() -> FastAPI:
     from redis import Redis
     from redis.asyncio import Redis as AsyncRedis
 
-    from api.hospital_operations import create_operations_router, read_operations_token
+    from api.hospital_operations import HospitalHandoffs, create_operations_router, read_operations_token
     from core.skill_loader import SkillManager
-    from memory.hospital_memory import HospitalMemory
+    from evaluation.routing_policy.hospital import open_hospital_journal
+    from memory.hospital_memory import HospitalHistoryIndex, HospitalMemory, memory_profile_generator
     from workflows.hospital_agents import HospitalAgents
     from workflows.hospital_navigation import HospitalGuideSearch, hospital_guide_backend
 
@@ -699,6 +730,10 @@ def create_integrated_app() -> FastAPI:
             # Official source cards remain available if the optional index cannot start.
             pass
     working_redis = AsyncRedis.from_url(redis_url, socket_timeout=3, socket_connect_timeout=3)
+    try:
+        history_index = HospitalHistoryIndex.open(host=chroma_host, port=chroma_port)
+    except Exception:
+        history_index = None
 
     client = None
     model_config = {}
@@ -732,10 +767,11 @@ def create_integrated_app() -> FastAPI:
     stack_status = {"orchestrator": "langgraph", "agent_executor": "langchain",
                     "knowledge": "mcp-stdio", "skills": "dynamic"}
 
-    async def retrieve_guides(question, intent, *, model_order=(), exact=False):
+    async def retrieve_guides(question, intent, *, model_order=(), exact=False, include_documents=False):
         if mcp_guides is None:
             raise RuntimeError("Hospital MCP connection unavailable")
-        return await mcp_guides.retrieve_with_evidence(question, intent, model_order=model_order, exact=exact)
+        return await mcp_guides.retrieve_with_evidence(question, intent, model_order=model_order, exact=exact,
+                                                       include_documents=include_documents)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -760,18 +796,27 @@ def create_integrated_app() -> FastAPI:
                 stack_status.pop("mcp_protocol_version", None)
 
     booking = HospitalBooking(redis_client=redis_client)
+    admin_token = read_operations_token()
+    handoffs = HospitalHandoffs(working_redis, booking=booking, guide_check=retrieve_guides) if admin_token else None
+    route_journal = open_hospital_journal()
+    stack_status["routing_journal"] = "persistent" if route_journal is not None else "disabled"
+    long_memory = HospitalMemory(
+        working_redis, history_index=history_index,
+        profile_generator=memory_profile_generator(client, model_config.get("chat_model", "deepseek-flash")),
+    )
     return create_app(
         booking,
         agents=HospitalAgents(retrieve_guides, retrieval_backend="mcp-stdio", deepseek_client=client,
                               deepseek_model=model_config.get("chat_model", "deepseek-flash"),
-                              role_models=role_models, integrated=True, skill_manager=skills),
-        working_redis=working_redis, lifespan=lifespan, long_memory=HospitalMemory(working_redis),
+                              role_models=role_models, integrated=True, skill_manager=skills,
+                              routing_journal=route_journal, managed_documents=True),
+        working_redis=working_redis, lifespan=lifespan, long_memory=long_memory,
         public_guides=public_guides, skill_manager=skills, runtime_status=stack_status,
-        model_config=model_config,
+        model_config=model_config, handoffs=handoffs,
         alert_webhook=os.getenv("ECHOMIND_HOSPITAL_ALERT_WEBHOOK", "").strip(),
         guide_by_id=getattr(guides, "citation", get_guide),
         operations=create_operations_router(booking=booking, redis=working_redis,
-                                            admin_token=read_operations_token(), guides=guides,
+                                            admin_token=admin_token, guides=guides, handoffs=handoffs,
                                             after_publish=lambda: mcp_guides.invalidate() if mcp_guides else None,
                                             search_status=lambda: mcp_guides.stats() if mcp_guides else {}),
     )

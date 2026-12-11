@@ -64,7 +64,7 @@ python -m evaluation.hospital_review compare --baseline holdout-baseline-v1.json
 
 ## 可选质量复核
 
-客观固定规则保持独立。只有显式执行 `hospital_review judge` 才会产生额外的 DeepSeek 调用。Judge 读已完成的固定集或留出集 JSONL，核对其中的合成输入和指南原文，输出相关性、准确性、完整性、可操作性四项评分。未完成答复、协议错误、预算跳过和供应商故障单列。评分不会更改客观结果或更新基线。
+客观固定规则保持独立。只有显式执行 `hospital_review judge` 才会产生额外的 DeepSeek 调用。Judge 读已完成的固定集或留出集 JSONL，核对其中的合成输入和指南原文，输出相关性、准确性、完整性、可操作性四项评分。内置来源与预审补充指南可离线核对。通用导入文档还需本轮独立保存的 `/guides/{id}` 原文、内容指纹和 MCP 检索记录。未完成答复、协议错误、预算跳过和供应商故障单列。评分不会更改客观结果或更新基线。
 
 ```powershell
 python -m evaluation.hospital_review judge --report holdout-v2.jsonl --key-file $env:ECHOMIND_HOSPITAL_DEEPSEEK_SECRET_PATH --max-calls 4 --output holdout-v2-judge.jsonl

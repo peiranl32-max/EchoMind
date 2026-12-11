@@ -1,13 +1,14 @@
 import asyncio
 import json
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 from redis.exceptions import RedisError
 
 from api.hospital_demo import create_app
-from memory.hospital_memory import HospitalMemory, historical_search_query
+from memory.hospital_memory import HospitalHistoryIndex, HospitalMemory, historical_search_query, memory_profile_generator
 from memory.working_memory import working_key
 from workflows.hospital_agents import HospitalAgents
 from workflows.hospital_booking import HospitalBooking
@@ -79,6 +80,9 @@ class MemoryRedis:
     def exists(self, key):
         return int(key in self.values)
 
+    def get(self, key):
+        return self.values.get(key)
+
     def eval(self, _script, numkeys, marker, history, payload, limit, ttl):
         assert numkeys == 2
         if self.exists(marker):
@@ -91,6 +95,204 @@ class MemoryRedis:
         for key in keys:
             for storage in (self.lists, self.hashes, self.values, self.ttls):
                 storage.pop(key, None)
+
+
+class ProfileRedis(MemoryRedis):
+    def eval(self, script, numkeys, *args):
+        if numkeys == 2:
+            return super().eval(script, numkeys, *args)
+        return self._profile_eval(numkeys, *args)
+
+    async def _profile_eval(self, numkeys, *args):
+        if numkeys == 1:
+            key, lock = args
+            if self.get(key) == lock:
+                await self.delete(key)
+        else:
+            assert numkeys == 4
+            marker_key, history_key, lock_key, generated_key, marker, lock, record, ttl, *rows = args
+            if (self.get(marker_key) == marker and self.get(lock_key) == lock
+                    and self.lrange(history_key, 0, -1) == rows):
+                return await self.set(generated_key, record, ex=ttl, nx=False)
+        return 0
+
+    def lrange(self, key, start, end):
+        end = len(self.lists.get(key, ())) - 1 if end == -1 else end
+        return super().lrange(key, start, end)
+
+
+def test_cross_session_paraphrase_uses_chroma_without_indexing_history_details(tmp_path):
+    index = HospitalHistoryIndex.open(path=tmp_path)
+    memory = HospitalMemory(MemoryRedis(), history_index=index)
+
+    async def exercise():
+        shared = await memory.create_account()
+        other = await memory.create_account()
+        for department, day in [("dental", "2026-12-12"), ("eye", "2026-12-13")]:
+            await memory.record("old", intent="availability",
+                                context={"department": department, "date": day, "name": "private-marker"},
+                                tools=("search_slots",), profile_key=shared)
+        question = "我上回找过牙科，当时是哪天？"
+        assert historical_search_query(question)
+        result = await memory.read("new", query=question, match_context=True, profile_key=shared)
+        assert result["recall_backend"] == "chromadb"
+        assert result["summaries"][0]["context"] == {"date": "2026-12-12", "department": "dental"}
+        assert not (await memory.read("new", query=question, match_context=True, profile_key=other))["summaries"]
+        indexed = index._collection.get(include=["documents", "metadatas"])
+        assert len(indexed["ids"]) == 1 and indexed["documents"] == [None]
+        assert not any(value in str(indexed) for value in ("2026-12-12", "private-marker", shared, other))
+
+        no_match = await memory.read("new", query="我上回找过心外科，当时是哪天？", match_context=True,
+                                     profile_key=shared)
+        assert no_match["summaries"] == []
+        await memory.clear_profile(shared)
+        assert not (await memory.read("new", query=question, match_context=True, profile_key=shared))["summaries"]
+
+    asyncio.run(exercise())
+
+
+def test_semantic_recall_falls_back_locally_if_chroma_unavailable():
+    class UnavailableIndex:
+        def rank(self, *_):
+            raise RuntimeError("Chroma not running")
+
+    async def exercise():
+        memory = HospitalMemory(MemoryRedis(), history_index=UnavailableIndex())
+        key = await memory.create_account()
+        await memory.record("previous", intent="availability", context={"department": "dental"},
+                            tools=("search_slots",), profile_key=key)
+        recalled = await memory.read("new", query="我上回找过牙科，当时是哪天？", match_context=True, profile_key=key)
+        assert recalled["recall_backend"] == "local"
+        assert recalled["summaries"][0]["context"]["department"] == "dental"
+
+    asyncio.run(exercise())
+
+
+def test_model_profile_is_explicit_bounded_validated_cached_and_revocable():
+    attempts = []
+
+    async def create(**request):
+        attempts.append(request)
+        return SimpleNamespace(content=[{"type": "text", "text": '{"department":"dental"}'}],
+                               stop_reason="end_turn", usage={"input_tokens": 62, "output_tokens": 10})
+
+    async def exercise():
+        redis = ProfileRedis()
+        memory = HospitalMemory(redis, profile_generator=memory_profile_generator(
+            SimpleNamespace(messages=SimpleNamespace(create=create)), "test-flash"))
+        key = await memory.create_account()
+        assert (await memory.refresh_profile(key))["status"] == "empty"
+        for day in ("2026-12-12", "2026-12-13"):
+            await memory.record("old", intent="availability",
+                                context={"department": "dental", "date": day, "name": "private-marker"},
+                                tools=("search_slots",), profile_key=key)
+        assert "generated" not in (await memory.read("new", profile_key=key))["profile"]
+        assert not attempts
+        report = await memory.refresh_profile(key)
+        profile = {"department": {"value": "dental", "observations": 2}}
+        assert report["status"] == "generated" and report["model_calls"] == 1
+        assert report["profile"]["generated"] == profile
+        assert report["usage"] == {"input_tokens": 62, "output_tokens": 10}
+        assert (await memory.read("new", profile_key=key))["profile"]["generated"] == profile
+        assert (await HospitalMemory(redis).read("new", profile_key=key))["profile"]["generated"] == profile
+        assert (await memory.refresh_profile(key))["status"] == "cached"
+        request, = attempts
+        assert request["model"] == "test-flash" and request["max_tokens"] == 96 and "tools" not in request
+        assert not any(value in str(request) for value in ("2026-12-12", "private-marker", key))
+        await memory.record("new", intent="availability", context={"department": "eye"}, tools=("search_slots",),
+                            profile_key=key)
+        assert "generated" not in (await memory.read("new", profile_key=key))["profile"]
+        await memory.clear_profile(key)
+        assert (await memory.refresh_profile(key))["status"] == "inactive"
+        assert not redis.values
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("stop_reason,text", [
+    ("end_turn", '{"department":"unsupported"}'),
+    ("end_turn", '{"department":"dental","personal_text":"private"}'),
+    ("end_turn", '{"department":"private","department":"dental"}'),
+    ("max_tokens", '{"department":"dental"}'),
+])
+def test_profile_model_cannot_promote_unsupported_generated_values(stop_reason, text):
+    async def generate(_):
+        return SimpleNamespace(content=[{"type": "text", "text": text}], stop_reason=stop_reason, usage=None)
+
+    async def exercise():
+        memory = HospitalMemory(ProfileRedis(), profile_generator=generate)
+        key = await memory.create_account()
+        for _ in range(2):
+            await memory.record("old", intent="availability", context={"department": "dental"},
+                                tools=("search_slots",), profile_key=key)
+        result = await memory.refresh_profile(key)
+        assert result["status"] == "invalid" and result["model_calls"] == 1
+        assert result["profile"]["favorites"] == {"department": "dental"}
+        assert "generated" not in (await memory.read("new", profile_key=key))["profile"]
+
+    asyncio.run(exercise())
+
+
+def test_profile_refresh_does_not_repeat_model_call_or_recreate_cleared_data():
+    async def exercise():
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def generate(_):
+            started.set()
+            await release.wait()
+            return SimpleNamespace(content=[{"type": "text", "text": '{"department":"dental"}'}],
+                                   stop_reason="end_turn", usage=None)
+
+        memory = HospitalMemory(ProfileRedis(), profile_generator=generate)
+        key = await memory.create_account()
+        for _ in range(2):
+            await memory.record("old", intent="availability", context={"department": "dental"},
+                                tools=("search_slots",), profile_key=key)
+        first_request = asyncio.create_task(memory.refresh_profile(key))
+        await started.wait()
+        concurrent_request = await memory.refresh_profile(key)
+        assert concurrent_request == {"status": "busy", "model_calls": 0}
+        await memory.clear_profile(key)
+        release.set()
+        assert (await first_request)["status"] == "changed"
+        assert not (await memory.read("new", profile_key=key))["profile"]["active"]
+
+    asyncio.run(exercise())
+
+
+def test_profile_refresh_api_requires_opt_in_and_keeps_booking_unchanged():
+    async def generate(_):
+        return SimpleNamespace(content=[{"type": "text", "text": '{"department":"dental"}'}],
+                               stop_reason="end_turn", usage={"output_tokens": 9})
+
+    booking = HospitalBooking(today=date(2026, 12, 11))
+    memory = HospitalMemory(ProfileRedis(), profile_generator=generate)
+    with TestClient(create_app(booking, agents=HospitalAgents(), long_memory=memory)) as client:
+        original_session = "/sessions/" + client.post("/sessions").json()["session_id"]
+        other_session = "/sessions/" + client.post("/sessions").json()["session_id"]
+        profile = {"X-EchoMind-Memory-Key": client.post("/memory/accounts").json()["key"]}
+        strangers = {"X-EchoMind-Memory-Key": "f" * 64}
+        refresh = "/memory/profile/refresh"
+        assert client.post(refresh).status_code == 400
+        inactive = client.post(refresh, headers=strangers)
+        assert inactive.json()["status"] == "inactive"
+        assert inactive.json()["model_calls"] == 0
+        for day in ("2026-12-11", "2026-12-12"):
+            search = client.post(original_session + "/search", headers=profile, json={
+                "campus": "west", "department": "dental", "date": day,
+            })
+            assert search.status_code == 200
+        appointment_before = client.get(other_session).json()
+        refreshed = client.post(refresh, headers=profile)
+        assert refreshed.headers["Cache-Control"] == "no-store"
+        assert refreshed.json()["status"] == "generated"
+        assert refreshed.json()["usage"] == {"output_tokens": 9}
+        assert client.get(other_session + "/memory", headers=profile).json()["profile"]["generated"] == {
+            "department": {"value": "dental", "observations": 2},
+        }
+        assert client.get(other_session).json() == appointment_before
+        assert client.delete("/memory/profile", headers=profile).status_code == 204
+        assert "generated" not in client.get(other_session + "/memory", headers=profile).json()["profile"]
 
 
 def test_history_is_bounded_private_and_recalls_relevant_older_summary():

@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { chromium } = require('playwright');
 
 const baseURL = new URL(process.env.ECHOMIND_HOSPITAL_URL || 'http://127.0.0.1:8012');
@@ -256,13 +257,27 @@ async function main() {
     const accountKey = await newKey.inputValue();
     await nextVisit.page.getByRole('combobox', { name: '科室' }).selectOption('dental');
     await query(nextVisit.page, originalDate);
+    await query(nextVisit.page, newDate);
+    await nextVisit.page.getByRole('combobox', { name: '科室' }).selectOption('general');
+    await query(nextVisit.page, contestedDate);
+    if (provider === 'local') {
+      const [response] = await Promise.all([
+        nextVisit.page.waitForResponse(item => new URL(item.url()).pathname === '/memory/profile/refresh'),
+        button(nextVisit.page, '更新预约偏好画像').click(),
+      ]);
+      const profile = await json(response);
+      assert.equal(profile.status, 'local');
+      assert.equal(profile.model_calls, 0);
+      await nextVisit.page.getByText('当前使用本地统计。', { exact: true }).waitFor();
+    }
     await separateVisit.page.getByText(memoryHeading, { exact: true }).click();
     await separateVisit.page.getByText(memoryAccount, { exact: true }).click();
     await separateVisit.page.getByLabel('记忆访问码').fill(accountKey);
     await button(separateVisit.page, '连接演示记忆').click();
     await separateVisit.page.getByText('已连接演示记忆。', { exact: true }).waitFor();
-    const crossDevice = await makeChat(separateVisit.page, '上次查口腔科是哪天？');
-    assert.ok(crossDevice.message.includes(originalDate));
+    const crossDevice = await makeChat(separateVisit.page, '我上回找过牙科，当时是哪天？');
+    assert.ok(crossDevice.message.includes(newDate));
+    assert.equal(crossDevice.trace.find(step => step.stage === 'history_memory').recall_backend, 'chromadb');
     assert.equal(crossDevice.appointment, null);
     const detail = await json(await http.get(separateVisit.session + '/trace/tool/' + crossDevice.request_id));
     assert.equal(detail.request_id, crossDevice.request_id);
@@ -271,6 +286,40 @@ async function main() {
     await separateVisit.page.getByText('跨设备记忆已清除。', { exact: true }).waitFor();
     assert.match((await makeChat(separateVisit.page, '上次查口腔科是哪天？')).message, /还没有可回查/);
     console.log('PASS: an opt-in demo account recalls across independent browsers and past traces are session scoped');
+
+    if (process.env.ECHOMIND_HOSPITAL_BROWSER_ADMIN_TOKEN_FILE) {
+      assert.equal(provider, 'local', 'Operations fixtures require an isolated local-model instance');
+      const token = fs.readFileSync(process.env.ECHOMIND_HOSPITAL_BROWSER_ADMIN_TOKEN_FILE, 'utf8').replace(/^\uFEFF/, '').trim();
+      const headers = { Authorization: `Bearer ${token}` };
+      const { page: operationsPage, session: operationsSession } = await makePage();
+      await operationsPage.locator('#handoff-panel').waitFor();
+      const published = await json(await http.post('/operations/knowledge/batch', { headers, data: {
+        documents: [{title: '丁香走廊便民雨伞归还', content: '示例医院便民雨伞归还点设在丁香走廊。'}],
+      }}));
+      assert.ok(published.published.length);
+      const guideReply = await makeChat(operationsPage, '丁香走廊便民雨伞怎么归还？');
+      const imported = guideReply.citations.find(item => item.title === '丁香走廊便民雨伞归还');
+      assert.ok(imported, 'MCP should return the published synthetic document');
+      await operationsPage.getByText(imported.title, { exact: true }).waitFor();
+      assert.equal((await json(await http.get('/guides/' + imported.id))).text, imported.text);
+
+      const collecting = await makeChat(operationsPage, '抢号失败，帮我核对一下号源');
+      assert.equal(collecting.handoff.status, 'collecting_fields');
+      await operationsPage.locator('#handoff-feedback').filter({hasText: '请在对话中补充查号条件'}).waitFor();
+      const queued = await makeChat(operationsPage, '东院区口腔科明天');
+      assert.equal(queued.handoff.id, collecting.handoff.id);
+      assert.equal(queued.handoff.status, 'waiting_review');
+      await operationsPage.reload();
+      await operationsPage.getByText('等待模拟人工复核', { exact: true }).waitFor();
+      await json(await http.post('/operations/handoffs/' + queued.handoff.id + '/review', { headers, data: {
+        decision: 'continue', revision: queued.handoff.revision,
+      }}));
+      await button(operationsPage, '刷新复核状态').click();
+      const continued = await click(operationsPage, button(operationsPage, '继续办理任务'), 'resume');
+      assert.equal(continued.status, 'completed');
+      assert.equal((await json(await http.get(operationsSession))).appointment, null);
+      console.log('PASS: an imported guide renders its source, and an automatic handoff collects fields and resumes after page reload');
+    }
 
     const available = (await search(monitor, contestedDate)).slots;
     const fillers = [];

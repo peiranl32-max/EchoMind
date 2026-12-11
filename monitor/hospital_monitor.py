@@ -76,6 +76,7 @@ class HospitalMonitor:
             "retrieve": ("agent", "intent", "status", "backend", "source_ids", "query_count"),
             "protocol": ("status", "response_complete", "stop_reason"),
             "model": ("agent", "purpose", "status", "stop_reason", "model_calls", "duration_ms"),
+            "handoff": ("status", "reason"),
         }
         saved = [{"stage": item["stage"], **{
             key: item[key] for key in fields[item["stage"]] if key in item
@@ -102,8 +103,8 @@ class HospitalMonitor:
             sum(ms for _, ms in samples) / len(samples),
         )
 
-    def record(self, trace, duration_ms):
-        events = Counter(responses=1)
+    def record(self, trace, duration_ms, *, chat_response=True):
+        events = Counter(responses=1) if chat_response else Counter()
         routes, statuses = Counter(), Counter()
         model_outcomes = []
         degraded = False
@@ -152,8 +153,9 @@ class HospitalMonitor:
             self._counts.update(events)
             self._routes.update(routes)
             self._statuses.update(statuses)
-            self._duration_ms += duration_ms
-            self._latency.observe(duration_ms / 1000)
+            if chat_response:
+                self._duration_ms += duration_ms
+                self._latency.observe(duration_ms / 1000)
             for event, count in events.items():
                 self._metrics.labels(event=event).inc(count)
 
