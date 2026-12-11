@@ -11,6 +11,8 @@ const dayAfter = (date, days) => new Date(Date.parse(date) + days * 86400000).to
 async function json(response, expected = 200) {
   const body = await response.json();
   assert.equal(response.status(), expected, JSON.stringify(body));
+  assert.ok((body.trace || []).every(step => (step.model_calls ?? 0) === 0),
+    'Browser acceptance must not invoke a model');
   return body;
 }
 
@@ -59,6 +61,16 @@ function assertIntegrated(report) {
   assert.ok(report.trace.some(item => item.stage === 'tool' && item.name === 'reschedule_booking'));
 }
 
+function checkProvider(health) {
+  assert.equal(health.simulation, true);
+  assert.equal(health.mode, 'integrated');
+  const provider = health.chat_provider ?? 'local';
+  assert.ok(['local', 'deepseek'].includes(provider), 'Unknown chat provider');
+  const expected = process.env.ECHOMIND_HOSPITAL_EXPECT_PROVIDER;
+  if (expected) assert.equal(provider, expected, 'Browser acceptance provider mismatch');
+  return provider;
+}
+
 async function main() {
   assert.ok(['http:', 'https:'].includes(baseURL.protocol) &&
     ['127.0.0.1', 'localhost', '[::1]'].includes(baseURL.hostname) &&
@@ -75,8 +87,8 @@ async function main() {
     return path;
   }
 
-  async function makePage() {
-    const page = await browser.newPage({ baseURL: baseURL.origin });
+  async function makePage(browserContext) {
+    const page = browserContext ? await browserContext.newPage() : await browser.newPage({ baseURL: baseURL.origin });
     page.on('pageerror', error => pageErrors.push(error.message));
     const [response, navigation] = await Promise.all([
       page.waitForResponse(item => item.request().method() === 'POST' && new URL(item.url()).pathname === '/sessions'),
@@ -91,8 +103,7 @@ async function main() {
 
   try {
     http = (await browser.newContext({ baseURL: baseURL.origin })).request;
-    const health = await json(await http.get('/health'));
-    assert.deepEqual(health, { simulation: true, mode: 'integrated' });
+    const provider = checkProvider(await json(await http.get('/health')));
     const catalog = await json(await http.get('/catalog'));
     const newSession = async () => remember((await json(await http.post('/sessions'), 201)).session_id);
     const monitor = await newSession();
@@ -110,7 +121,9 @@ async function main() {
     assert.equal(dates.length, 3, 'Need three dates with an unused one-capacity slot');
     const [originalDate, newDate, contestedDate] = dates;
 
-    const { page: patient, session: patientSession } = await makePage();
+    const patientContext = await browser.newContext({ baseURL: baseURL.origin });
+    const { page: initialPatient, session: patientSession } = await makePage(patientContext);
+    let patient = initialPatient;
     const { page: competitor } = await makePage();
     await query(patient, originalDate);
     await patient.getByRole('textbox', { name: '变更条件或查询规则' }).fill('那改到明天');
@@ -153,6 +166,22 @@ async function main() {
     assert.match(moveText, new RegExp(newDate));
     console.log('PASS: successful reschedule swaps inventory and preserves old/new history on reload');
 
+    await patient.close();
+    const reopened = await makePage(patientContext);
+    assert.notEqual(reopened.session, patientSession);
+    assert.equal((await json(await http.get(reopened.session))).appointment, null);
+    patient = reopened.page;
+    const [restoreResponse] = await Promise.all([
+      patient.waitForResponse(item => item.request().method() === 'GET' &&
+        new URL(item.url()).pathname === patientSession),
+      patient.getByRole('button', { name: '恢复预约', exact: true }).click(),
+    ]);
+    assert.deepEqual((await json(restoreResponse)).appointment, moved);
+    await assertTimeline(patient, ['confirm', 'reschedule']);
+    assert.match(await bookingTime(patient).innerText(), new RegExp(newDate));
+    assert.equal(await competitor.getByRole('button', { name: '恢复预约', exact: true }).count(), 0);
+    console.log('PASS: reopening restores the same booking only on this browser');
+
     await button(patient, '改期').click();
     await query(patient, contestedDate);
     await click(patient, button(patient, `选择 ${time}`), 'select');
@@ -180,6 +209,9 @@ async function main() {
     assert.equal(await inventory(newDate), 1);
     assert.equal(await inventory(contestedDate), 1);
     console.log('PASS: cancellation is shown on the receipt and releases the expected slots');
+    await patient.close();
+    const afterCancellation = await makePage(patientContext);
+    assert.equal(await afterCancellation.page.getByRole('button', { name: '恢复预约', exact: true }).count(), 0);
 
     const available = (await search(monitor, contestedDate)).slots;
     const fillers = [];
@@ -224,6 +256,7 @@ async function main() {
     assert.deepEqual((await search(monitor, contestedDate)).slots, available);
     console.log('PASS: a full day offers matching cross-campus times; selection leaves confirmation to the user');
     assert.deepEqual(pageErrors, []);
+    console.log(`PASS: ${provider} configuration verified with zero model calls on browser flows`);
   } finally {
     try {
       for (const session of sessions) {

@@ -1,11 +1,22 @@
+import asyncio
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
+from types import SimpleNamespace
 
+import anthropic
+import httpx
 import pytest
+import redis
+from redis.asyncio import Redis as AsyncRedis
+from anthropic import AsyncAnthropic
 from fastapi.testclient import TestClient
 
-from api.hospital_demo import create_app
+from agents.reply_sections import PROTOCOL, materials
+from api.hospital_demo import create_app, create_integrated_app
+from workflows.hospital_agents import HospitalAgents
 from workflows.hospital_booking import HospitalBooking
+from workflows.hospital_navigation import HospitalGuideSearch, get_guide
 
 
 @pytest.fixture
@@ -173,7 +184,6 @@ def test_invalid_date_or_scope_request_does_not_change_saved_context(demo):
 
 
 def test_agent_runtime_preserves_mutation_success_when_guides_unavailable():
-    from workflows.hospital_agents import HospitalAgents
     from workflows.hospital_navigation import HospitalGuideUnavailable
 
     def unavailable(question, intent):
@@ -195,6 +205,183 @@ def test_agent_runtime_preserves_mutation_success_when_guides_unavailable():
         assert steps["route"]["runtime"] == "echomind_agent_orchestrator"
         assert steps["retrieve"]["status"] == "unavailable"
         assert steps["protocol"]["status"] == "structured_valid"
+
+
+@pytest.fixture
+def deepseek_browser():
+    clients = []
+
+    def demo_with_provider(respond, retrieve=None):
+        requests = []
+        guide = get_guide("cancel")
+
+        def receive(request):
+            assert request.url == "https://api.deepseek.com/anthropic/v1/messages"
+            assert request.headers["x-api-key"] == "offline-test-key"
+            requests.append(json.loads(request.content))
+            return respond()
+
+        sdk = AsyncAnthropic(
+            api_key="offline-test-key", base_url="https://api.deepseek.com/anthropic",
+            max_retries=0, http_client=httpx.AsyncClient(transport=httpx.MockTransport(receive)),
+        )
+        clients.append(sdk)
+        runtime = HospitalAgents(retrieve or (lambda *_: [guide]), retrieval_backend="chromadb", deepseek_client=sdk)
+        app = create_app(HospitalBooking(today=date(2026, 12, 11)), agents=runtime)
+        return TestClient(app), requests, guide
+
+    yield demo_with_provider
+
+    for client in clients:
+        asyncio.run(client.close())
+
+
+def test_deepseek_mode_requires_an_explicit_credential(monkeypatch):
+    monkeypatch.setenv("ECHOMIND_HOSPITAL_PROVIDER", "deepseek")
+    monkeypatch.setenv("ECHOMIND_HOSPITAL_REDIS_URL", "redis://127.0.0.1:6379/0")
+    monkeypatch.setenv("ECHOMIND_HOSPITAL_CHROMA_HOST", "127.0.0.1")
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    monkeypatch.delenv("ECHOMIND_HOSPITAL_DEEPSEEK_KEY_FILE", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "unrelated-test-key")
+
+    with pytest.raises(RuntimeError, match="DEEPSEEK_API_KEY"):
+        create_integrated_app()
+
+
+@pytest.mark.parametrize("provider", ["local", "deepseek"])
+def test_integrated_provider_uses_configured_file_only_in_deepseek_mode(monkeypatch, tmp_path, provider):
+    key_file = tmp_path / "configured-model-secret"
+    key_file.write_text("offline-file-test-key\n", encoding="utf-8")
+    monkeypatch.setenv("ECHOMIND_HOSPITAL_PROVIDER", provider)
+    monkeypatch.setenv("ECHOMIND_HOSPITAL_DEEPSEEK_KEY_FILE", str(key_file))
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "unused-test-key")
+    monkeypatch.setenv("ECHOMIND_HOSPITAL_REDIS_URL", "redis://127.0.0.1:6379/0")
+    monkeypatch.setenv("ECHOMIND_HOSPITAL_CHROMA_HOST", "127.0.0.1")
+    monkeypatch.setattr(redis.Redis, "from_url", lambda *_, **__: SimpleNamespace(ping=lambda: True))
+    monkeypatch.setattr(AsyncRedis, "from_url", lambda *_, **__: object())
+    monkeypatch.setattr(HospitalGuideSearch, "open", lambda **_: SimpleNamespace(retrieve=lambda *_: []))
+    created = []
+    closed = []
+
+    async def close():
+        closed.append(True)
+
+    def create_sdk(**kwargs):
+        created.append(kwargs)
+        return SimpleNamespace(close=close)
+
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", create_sdk)
+    with TestClient(create_integrated_app()) as demo:
+        status = demo.get("/health").json()
+    assert status["mode"] == "integrated"
+    if provider == "local":
+        assert "chat_provider" not in status
+        assert not created and not closed
+    else:
+        assert status["chat_provider"] == "deepseek"
+        assert created == [{
+            "api_key": "offline-file-test-key", "base_url": "https://api.deepseek.com/anthropic",
+            "timeout": 8.0, "max_retries": 0,
+        }]
+        assert closed == [True]
+
+
+def model_reply(policy_refs, *, summary="", stop_reason="end_turn"):
+    answer = json.dumps({"format": PROTOCOL, "summary": summary, "policy_refs": policy_refs}, ensure_ascii=False)
+    return httpx.Response(200, json={
+        "id": "msg_hospital_test", "type": "message", "role": "assistant", "model": "deepseek-flash",
+        "content": [{"type": "text", "text": answer}], "stop_reason": stop_reason, "stop_sequence": None,
+        "usage": {"input_tokens": 100, "output_tokens": 24},
+    })
+
+
+def test_deepseek_chat_uses_sdk_for_grounded_guidance_and_local_booking(deepseek_browser):
+    guide = get_guide("cancel")
+    reference = next(iter(materials({"policy_evidence": [{**guide, "content": guide["text"]}]})["catalog"]))
+    unused = get_guide("visit")
+    demo, requests, _ = deepseek_browser(lambda: model_reply([reference]), lambda *_: [guide, unused])
+    with demo:
+        assert demo.get("/health").json() == {
+            "simulation": True, "mode": "integrated", "chat_provider": "deepseek",
+        }
+        path = session(demo)
+        slot, original = confirmed_on(demo, path, "2026-12-11")
+        question = "我想了解怎么退号？备注：模拟私有内容TESTMARK。"
+        guidance = demo.post(path + "/chat", json={"message": question})
+        assert guidance.status_code == 200, guidance.text
+        answer = guidance.json()
+        assert answer["appointment"] == original
+        assert answer["citations"] == [guide]
+        assert guide["text"].split("。", 1)[0] in answer["message"]
+        assert PROTOCOL not in answer["message"]
+        assert answer["context"]["date"] == "2026-12-11"
+        steps = {item["stage"]: item for item in answer["trace"]}
+        assert steps["route"]["runtime"] == "echomind_agent_orchestrator"
+        assert steps["retrieve"]["source_ids"] == [guide["id"], unused["id"]]
+        assert steps["model"]["provider"] == "deepseek"
+        assert steps["model"]["model"] == "deepseek-flash"
+        assert steps["model"]["status"] == "ok"
+        assert steps["model"]["stop_reason"] == "end_turn"
+        assert steps["model"]["usage"]["output_tokens"] == 24
+
+        request, = requests
+        assert request["model"] == "deepseek-flash"
+        assert request["thinking"] == {"type": "disabled"}
+        assert "tools" not in request
+        prompt = json.dumps(request["messages"], ensure_ascii=False)
+        assert reference in prompt and "退号" in prompt
+        assert "TESTMARK" not in prompt and question not in prompt
+        assert original["id"] not in prompt and path.rsplit("/", 1)[1] not in prompt
+
+        change = demo.post(path + "/chat", json={"message": "那改到明天"}).json()
+        assert change["context"]["date"] == "2026-12-12"
+        target = selected_on(demo, path, "2026-12-12")
+        moved = demo.post(path + "/reschedule", json=reschedule_input(original, target)).json()["appointment"]
+        assert moved["id"] == original["id"] and moved["slot"]["id"] != slot["id"]
+        cancel = demo.post(path + "/cancel", json={"booking_id": moved["id"]}).json()
+        assert cancel["appointment"]["status"] == "cancelled"
+        assert len(requests) == 1
+
+
+@pytest.mark.parametrize(("respond", "expected_status"), [
+    (lambda: httpx.Response(503, json={"type": "error", "error": {
+        "type": "api_error", "message": "private upstream failure details",
+    }}), "unavailable"),
+    (lambda: model_reply([]), "invalid_response"),
+    (lambda: model_reply(["noncanonical-reference"]), "invalid_response"),
+    (lambda: model_reply([], summary="private unsafe upstream prose"), "invalid_response"),
+    (lambda: model_reply([], stop_reason="max_tokens"), "truncated"),
+])
+def test_deepseek_failure_uses_local_guidance_without_retry(deepseek_browser, respond, expected_status):
+    demo, requests, guide = deepseek_browser(respond)
+    with demo:
+        path = session(demo)
+        response = demo.post(path + "/chat", json={"message": "怎么退号？"})
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert guide["text"].split("。", 1)[0] in result["message"]
+        assert result["citations"] == [guide]
+        assert result["appointment"] is None
+        model = next(item for item in result["trace"] if item["stage"] == "model")
+        assert model["status"] == expected_status
+        assert len(requests) == model["model_calls"] == 1
+        assert "private upstream" not in response.text and "private unsafe" not in response.text
+        assert "noncanonical-reference" not in response.text
+
+
+@pytest.mark.parametrize("guides", [["scope"], []])
+def test_deepseek_is_not_called_for_scope_or_missing_guide(deepseek_browser, guides):
+    def unexpected_call():
+        pytest.fail("The model should not run without eligible guidance.")
+
+    demo, requests, _ = deepseek_browser(unexpected_call, lambda *_: [get_guide(guide) for guide in guides])
+    with demo:
+        path = session(demo)
+        question = "我该挂哪个科？" if guides else "怎么退号？"
+        response = demo.post(path + "/chat", json={"message": question})
+        assert response.status_code == 200, response.text
+        assert [guide["id"] for guide in response.json()["citations"]] == guides
+        assert not requests
 
 
 def selected_on(client, path, visit_date):

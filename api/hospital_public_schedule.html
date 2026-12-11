@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>深圳市中医院出诊排班 · EchoMind</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3f6f4; --paper: #fff; --ink: #17342c; --muted: #4e655e;
+      --line: #d5e1da; --accent: #126045; --mint: #e7f4eb;
+      --warn: #6a4810; --warn-bg: #fbf3df;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.65 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+    h1, h2, h3, p, dl { margin: 0; }
+    h1 { font-size: clamp(29px, 5vw, 46px); line-height: 1.2; letter-spacing: -.045em; }
+    h2 { font-size: 20px; line-height: 1.4; }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .shell { width: min(1100px, calc(100% - 36px)); margin-inline: auto; }
+    .muted { color: var(--muted); }
+    header { background: var(--paper); border-bottom: 1px solid var(--line); }
+    header .shell { min-height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { font-size: 20px; font-weight: 720; color: var(--ink); text-decoration: none; }
+    .back { font-size: 14px; }
+    main { padding-block: 34px 50px; }
+    .scope { border-radius: 7px; background: var(--mint); color: var(--accent); display: inline-block; font-weight: 650; font-size: 13px; margin-bottom: 10px; padding: 3px 9px; }
+    .intro { margin-bottom: 22px; }
+    .intro p:last-child { margin-top: 8px; }
+    .layout { display: grid; gap: 16px; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); align-items: start; }
+    .panel { border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-width: 0; background: var(--paper); }
+    .query { margin-bottom: 16px; }
+    form { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; align-items: end; margin-top: 14px; }
+    label { display: grid; gap: 5px; min-width: 0; font-size: 13px; font-weight: 650; }
+    input, button, .button { border-radius: 8px; min-height: 42px; font: inherit; }
+    input { width: 100%; min-width: 0; color: var(--ink); background: var(--paper); padding: 8px 10px; border: 1px solid #a5bbb0; }
+    .button, button { display: inline-flex; align-items: center; justify-content: center; padding: 7px 13px; border: 1px solid var(--accent); background: var(--accent); color: white; font-weight: 650; text-decoration: none; text-align: center; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: wait; }
+    form > button { grid-column: 1 / -1; justify-self: start; }
+    #status { margin-top: 10px; }
+    #status.warning { padding: 8px 10px; border-radius: 8px; color: var(--warn); background: var(--warn-bg); }
+    #schedule-rows { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 9px; }
+    .row { border: 1px solid var(--line); border-radius: 8px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; padding: 10px 12px; gap: 12px; overflow-wrap: anywhere; }
+    .row h3 { font-size: 16px; }
+    .booking p { margin: 8px 0 12px; }
+    .booking .alternate { margin-bottom: 0; }
+    .booking details { margin-top: 14px; }
+    .booking summary { cursor: pointer; font-weight: 650; }
+    .booking ul { padding-inline-start: 20px; margin: 8px 0 0; }
+    .provenance { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 18px; }
+    .provenance h3 { font-size: 16px; margin-bottom: 6px; }
+    .provenance div + div { margin-top: 7px; }
+    dt { color: var(--muted); font-size: 13px; }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    @media (max-width: 780px) {
+      .layout { grid-template-columns: 1fr; }
+      main { padding-top: 25px; }
+    }
+    @media (max-width: 510px) {
+      .shell { width: calc(100% - 24px); }
+      .panel { padding: 15px; }
+      form { grid-template-columns: 1fr 1fr; gap: 10px; }
+      form > label:last-of-type { grid-column: 1 / -1; }
+      .row { grid-template-columns: 1fr; gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="shell">
+    <a class="brand" href="/">EchoMind</a>
+    <a class="back" href="/">模拟挂号演示</a>
+  </div>
+</header>
+<main class="shell">
+  <div class="intro">
+    <p class="scope">公开排班</p>
+    <h1>深圳市中医院出诊排班</h1>
+    <p class="muted">查询院方公开出诊安排。排班可能调整，可约状态以官方渠道为准。</p>
+  </div>
+  <div class="layout">
+    <div>
+      <section class="panel query" aria-labelledby="query-title">
+        <h2 id="query-title">筛选出诊安排</h2>
+        <form id="schedule-search">
+          <label>科室名称<input name="department" maxlength="32" placeholder="例如 肝病科"></label>
+          <label>医生姓名<input name="doctor" maxlength="24"></label>
+          <label>出诊日期<input name="date" type="date"></label>
+          <button type="submit">查询公开排班</button>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="results-title" aria-busy="false" id="schedule-results">
+        <h2 id="results-title">出诊安排</h2>
+        <p id="status" class="muted" role="status" aria-live="polite">输入科室或医生姓名查询。</p>
+        <ul id="schedule-rows" aria-label="公开出诊安排"></ul>
+      </section>
+    </div>
+    <aside class="panel booking" aria-labelledby="booking-title">
+      <h2 id="booking-title">官方挂号</h2>
+      <p class="muted">打开深圳市中医院预约页面，按官网提示进入官方挂号渠道。</p>
+      <a class="button" id="official-booking" href="https://www.szszyy.cn/HospitalRegister/index.aspx" target="_blank" rel="noopener noreferrer">前往医院官方挂号</a>
+      <p class="alternate"><a href="https://wjw.sz.gov.cn/ztzl/yygh/yyqd/content/post_9864526.html" target="_blank" rel="noopener noreferrer">深圳卫健委 · 健康深圳小程序</a></p>
+      <details id="official-guide">
+        <summary>查看挂号指南依据</summary>
+        <div id="guide-content" aria-live="polite"></div>
+      </details>
+      <section class="provenance" aria-labelledby="provenance-title">
+        <h3 id="provenance-title">排班来源</h3>
+        <dl>
+          <div><dt>来源</dt><dd><a id="schedule-source" href="https://www.szszyy.cn/VisitEnquiries/index.aspx" target="_blank" rel="noopener noreferrer">深圳市中医院官网 · 出诊查询</a></dd></div>
+          <div><dt>数据获取时间（北京时间）</dt><dd id="fetched-at">尚未获取</dd></div>
+          <div><dt>院方发布时间</dt><dd id="published-at">未提供</dd></div>
+        </dl>
+      </section>
+    </aside>
+  </div>
+</main>
+<script>
+  const form = document.querySelector("#schedule-search");
+  const submit = form.querySelector("button");
+  const results = document.querySelector("#schedule-results");
+  const status = document.querySelector("#status");
+  const rows = document.querySelector("#schedule-rows");
+  const fetchedAt = document.querySelector("#fetched-at");
+  const publishedAt = document.querySelector("#published-at");
+  const sourceLink = document.querySelector("#schedule-source");
+  const defaultSource = sourceLink.href;
+  const date = form.elements.date;
+  const guide = document.querySelector("#official-guide");
+  const guideContent = document.querySelector("#guide-content");
+  const SHANGHAI = "Asia/Shanghai";
+  const clock = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: SHANGHAI, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  });
+  const dayClock = new Intl.DateTimeFormat("en-CA", {
+    timeZone: SHANGHAI, year: "numeric", month: "2-digit", day: "2-digit",
+  });
+
+  function timestamp(value, missing) {
+    if (typeof value !== "string" || !value) return document.createTextNode(missing);
+    const moment = new Date(value);
+    if (Number.isNaN(moment.valueOf())) return document.createTextNode(missing);
+    const time = document.createElement("time");
+    time.dateTime = value;
+    time.textContent = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : clock.format(moment);
+    return time;
+  }
+
+  function showStatus(message, warning = false) {
+    status.textContent = message;
+    status.classList.toggle("warning", warning);
+  }
+
+  function showRow(item) {
+    const row = document.createElement("li");
+    row.className = "row";
+    const heading = document.createElement("h3");
+    heading.textContent = item.doctor || "医生姓名未公布";
+    if (item.title) {
+      const title = document.createElement("small");
+      title.className = "muted";
+      title.textContent = item.title;
+      heading.append(" ", title);
+    }
+    const detail = document.createElement("div");
+    const place = document.createElement("p");
+    place.textContent = [item.department, item.campus].filter(Boolean).join(" · ") || "科室与院区以官网为准";
+    const timing = document.createElement("p");
+    timing.className = "muted";
+    timing.textContent = [item.date, item.period].filter(Boolean).join(" · ") || "具体时段以官网为准";
+    detail.append(place, timing);
+    row.append(heading, detail);
+    return row;
+  }
+
+  function calendarDay(value) {
+    const parts = Object.fromEntries(dayClock.formatToParts(value).map(({type, value}) => [type, value]));
+    return parts.year + "-" + parts.month + "-" + parts.day;
+  }
+
+  const today = calendarDay(new Date());
+  const last = new Date(today + "T00:00:00+08:00");
+  last.setUTCDate(last.getUTCDate() + 7);
+  date.min = today;
+  date.max = calendarDay(last);
+
+  guide.addEventListener("toggle", async () => {
+    if (!guide.open || guide.dataset.state) return;
+    guide.dataset.state = "loading";
+    guideContent.textContent = "正在读取官方指南…";
+    try {
+      const response = await fetch("/public-schedule/guides?topic=booking");
+      if (!response.ok) throw new Error("Guide unavailable");
+      const {citations} = await response.json();
+      const list = document.createElement("ul");
+      for (const citation of citations) {
+        const url = new URL(citation.href);
+        if (url.protocol !== "https:" || !["www.szszyy.cn", "wjw.sz.gov.cn"].includes(url.hostname)) continue;
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = url.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = citation.title;
+        const note = document.createElement("p");
+        note.textContent = citation.text;
+        item.append(link, note);
+        list.append(item);
+      }
+      if (!list.childNodes.length) throw new Error("Guide unavailable");
+      guideContent.replaceChildren(list);
+      guide.dataset.state = "ready";
+    } catch {
+      delete guide.dataset.state;
+      guideContent.textContent = "暂时无法读取指南，可使用上方官方挂号入口。";
+    }
+  });
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const query = new URLSearchParams();
+    for (const [name, value] of new FormData(form)) {
+      if (value.trim()) query.set(name, value.trim());
+    }
+    if (!query.has("department") && !query.has("doctor")) {
+      showStatus("请输入科室或医生姓名。", true);
+      return;
+    }
+    submit.disabled = true;
+    results.setAttribute("aria-busy", "true");
+    showStatus("正在查询院方公开排班…");
+    rows.replaceChildren();
+    fetchedAt.textContent = "尚未获取";
+    publishedAt.textContent = "未提供";
+    sourceLink.href = defaultSource;
+    try {
+      const response = await fetch("/public-schedule/data?" + query, {
+        headers: {"Accept": "application/json"},
+        signal: AbortSignal.timeout(10000),
+      });
+      const data = await response.json();
+      if (data.source_url) {
+        const url = new URL(data.source_url);
+        if (url.origin === "https://www.szszyy.cn" && url.pathname === "/VisitEnquiries/info.aspx") {
+          sourceLink.href = url.href;
+        }
+      }
+      if (!response.ok || data.status === "unavailable") {
+        showStatus("暂时无法获取排班，可前往医院官网查询。", true);
+        return;
+      }
+      fetchedAt.replaceChildren(timestamp(data.fetched_at, "未记录"));
+      publishedAt.replaceChildren(timestamp(data.published_at, "院方未提供"));
+      rows.replaceChildren(...data.rows.map(showRow));
+      const trimmed = data.truncated ? "结果较多，可进一步缩小查询范围。" : "";
+      if (data.status === "stale") {
+        showStatus("目前显示此前获取的排班，请到官网核对最新安排。" + trimmed, true);
+      } else if (!data.rows.length) {
+        showStatus("院方公开页面没有返回符合条件的出诊安排，可调整条件或前往官网核对。");
+      } else {
+        showStatus("已显示 " + data.rows.length + " 条院方公开排班。" + trimmed);
+      }
+    } catch {
+      showStatus("暂时无法获取排班，可前往医院官网查询。", true);
+    } finally {
+      submit.disabled = false;
+      results.setAttribute("aria-busy", "false");
+    }
+  });
+</script>
+</body>
+</html>

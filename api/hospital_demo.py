@@ -1,20 +1,27 @@
-"""Local appointment demo, kept separate from the credentialed service."""
+"""Simulated appointments with an optional DeepSeek guide-answer provider."""
 
 import os
 import re
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
+from time import monotonic
+from typing import Literal
 from uuid import UUID
 
 from anyio import from_thread
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
+from redis.exceptions import RedisError
 
 from memory.working_memory import append_turn, read_turns, working_key
-from workflows.hospital_booking import BookingConflict, BookingNotFound, BookingUnavailable, HospitalBooking
+from monitor.hospital_monitor import HospitalMonitor
+from workflows.hospital_booking import DAYPARTS, BookingConflict, BookingNotFound, BookingUnavailable, HospitalBooking
+from workflows.hospital_language import hospital_lookup_text, interpret_hospital_chat
 from workflows.hospital_navigation import get_guide, grounded_advice, route_intent
+from workflows.shenzhen_guides import OFFICIAL_GUIDES
 
 
 class Input(BaseModel):
@@ -25,6 +32,7 @@ class SearchInput(Input):
     campus: str = Field(min_length=1, max_length=40)
     department: str = Field(min_length=1, max_length=40)
     date: date
+    daypart: Literal["morning", "afternoon", "evening"] | None = None
 
 
 class SlotInput(Input):
@@ -43,6 +51,11 @@ class RescheduleInput(SlotInput):
 
 class ChatInput(Input):
     message: str = Field(min_length=1, max_length=200)
+
+
+class PreferencesInput(Input):
+    campus: str | None = Field(default=None, min_length=1, max_length=40)
+    department: str | None = Field(default=None, min_length=1, max_length=40)
 
 
 def _changes(message: str, catalog: dict) -> dict:
@@ -99,9 +112,15 @@ def _changes(message: str, catalog: dict) -> dict:
     return patch
 
 
-def create_app(booking: HospitalBooking | None = None, *, agents=None, working_redis=None) -> FastAPI:
+def create_app(booking: HospitalBooking | None = None, *, agents=None, working_redis=None, lifespan=None,
+               long_memory=None, public_schedule=None, public_guides=None) -> FastAPI:
     service = booking if booking is not None else HospitalBooking()
-    app = FastAPI(title="EchoMind 门诊预约导航", version="0.1.0")
+    app = FastAPI(title="EchoMind 门诊预约导航", version="0.1.0", lifespan=lifespan)
+    monitor = HospitalMonitor()
+    if public_schedule is None:
+        from workflows.shenzhen_schedule import PublicSchedule
+
+        public_schedule = PublicSchedule()
 
     async def fail(_request: Request, exc: Exception) -> JSONResponse:
         status = {BookingNotFound: 404, BookingConflict: 409, BookingUnavailable: 503}[type(exc)]
@@ -111,13 +130,23 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
     app.add_exception_handler(BookingConflict, fail)
     app.add_exception_handler(BookingUnavailable, fail)
 
-    def result(state, intent, message=None, *, slots=None, alternative_slots=None, tools=(), question="", changed_fields=()):
+    def result(state, intent, message=None, *, slots=None, alternative_slots=None, tools=(), question="",
+               changed_fields=(), supporting_intents=(), plan_trace=None, admin_memory=None,
+               requested_daypart=None):
+        started = monotonic()
         if agents is None:
             advice = grounded_advice(question, intent)
+            citations = {doc["id"]: doc for doc in advice["citations"]}
+            parts = [advice["answer"] if message is None else message]
+            for supporting in supporting_intents:
+                extra = grounded_advice(question, supporting)
+                if extra["answer"] not in parts:
+                    parts.append(extra["answer"])
+                citations.update({doc["id"]: doc for doc in extra["citations"]})
             response = {
                 "agent": advice["agent"],
-                "message": advice["answer"] if message is None else message,
-                "citations": advice["citations"],
+                "message": "\n\n".join(parts),
+                "citations": list(citations.values()),
                 "trace": [
                     {"stage": "route", "intent": intent, "agent": advice["agent"]},
                     {"stage": "retrieve", "source_ids": [doc["id"] for doc in advice["citations"]],
@@ -127,23 +156,42 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
         else:
             response = from_thread.run(partial(
                 agent_response, state, intent, question, message, changed_fields, tools,
+                supporting_intents, admin_memory,
             ))
+        trace = [
+            {"stage": "memory", "changed_fields": list(changed_fields),
+             "backend": "redis" if working_redis is not None else "in_memory"},
+            *([plan_trace] if plan_trace else []),
+            *response["trace"],
+            *({"stage": "tool", "name": tool} for tool in tools),
+        ]
+        monitor.record(trace, (monotonic() - started) * 1000)
+        protocol = next((item for item in trace if item["stage"] == "protocol"), {})
+        model_stages = [item for item in trace if item["stage"] in ("model", "intent") and item.get("model_calls")]
+        complete = protocol.get("response_complete", True)
         return {
             **state,
             "slots": [] if slots is None else slots,
             "alternative_slots": [] if alternative_slots is None else alternative_slots,
+            "requested_daypart": requested_daypart,
             **response,
-            "trace": [
-                {"stage": "memory", "changed_fields": list(changed_fields),
-                 "backend": "redis" if working_redis is not None else "in_memory"},
-                *response["trace"],
-                *({"stage": "tool", "name": tool} for tool in tools),
-            ],
+            "response_complete": complete,
+            "truncated": any(item.get("stop_reason") == "max_tokens" for item in model_stages),
+            "fallback_used": any(item.get("status") != "ok" for item in model_stages),
+            "trace": trace,
         }
 
-    async def agent_response(state, intent, question, message, changed_fields, tools):
-        from redis.exceptions import RedisError
+    async def read_admin_memory(session_key, intent=None, action=None):
+        empty = {"summaries": [], "preferences": {}}
+        if long_memory is None:
+            return "disabled", empty
+        try:
+            return "ok", await long_memory.read(session_key, intent=intent, action=action)
+        except (RedisError, ValueError):
+            return "unavailable", empty
 
+    async def agent_response(state, intent, question, message, changed_fields, tools,
+                             supporting_intents, admin_memory):
         key = working_key("echomind-hospital-demo", state["session_id"])
         history = []
         memory_status = "ok"
@@ -152,9 +200,16 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
                 history = await read_turns(working_redis, key, 8)
             except (RedisError, ValueError):
                 memory_status = "unavailable"
+        admin_status, admin = admin_memory or await read_admin_memory(state["session_id"], intent)
+        options = {"supporting_intents": supporting_intents} if supporting_intents else {}
+        recent = [{"role": turn["role"], "content": turn["content"]} for turn in history]
+        if admin["summaries"]:
+            latest = admin["summaries"][0]
+            fields = "；".join(f"{name}={value}" for name, value in latest["context"].items())
+            recent.insert(0, {"role": "assistant", "content": f"历史预约摘要。{latest['intent']}。{fields}"})
         report = await agents.run(
             intent, question=question, context=state["context"], message=message,
-            history=[{"role": turn["role"], "content": turn["content"]} for turn in history],
+            history=recent, **options,
         )
         if working_redis is not None:
             try:
@@ -162,7 +217,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
                 context = state["context"]
                 content = "；".join(f"{field}={value}" for field, value in context.items() if value)
                 await append_turn(working_redis, key, {
-                    "role": "assistant", "content": f"{intent}。{content}。{report['message']}",
+                    "role": "assistant", "content": f"{intent}。{content}",
                     "ts": datetime.now(timezone.utc).isoformat(),
                     "metadata": {"agent": report["agent"], "changed_fields": list(changed_fields),
                                  "tools": list(tools)},
@@ -173,15 +228,64 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
             "stage": "working_memory", "backend": "redis" if working_redis is not None else "disabled",
             "status": memory_status, "prior_turns": len(history),
         })
+        if long_memory is not None and tools:
+            try:
+                await long_memory.record(state["session_id"], intent=intent, context=state["context"], tools=tools)
+            except (RedisError, ValueError):
+                admin_status = "unavailable"
+        report["trace"].append({
+            "stage": "history_memory", "status": admin_status,
+            "summary_used": bool(admin["summaries"]), "preference_fields": sorted(admin["preferences"]),
+        })
         return report
 
     @app.get("/health")
     def health():
-        return {"simulation": True, "mode": "integrated" if agents is not None else "offline"}
+        status = {"simulation": True, "mode": "integrated" if agents is not None else "offline"}
+        if getattr(agents, "chat_provider", None) == "deepseek":
+            status["chat_provider"] = "deepseek"
+        return status
+
+    @app.get("/monitor")
+    def monitoring():
+        return monitor.snapshot()
+
+    @app.get("/metrics")
+    def metrics():
+        payload, media_type = monitor.prometheus()
+        return Response(payload, headers={"Content-Type": media_type})
 
     @app.get("/", include_in_schema=False)
     def dashboard():
         return FileResponse(Path(__file__).with_name("hospital_dashboard.html"), media_type="text/html")
+
+    @app.get("/public-schedule", include_in_schema=False)
+    def public_schedule_page():
+        return FileResponse(Path(__file__).with_name("hospital_public_schedule.html"), media_type="text/html")
+
+    @app.get("/public-schedule/data")
+    def public_schedule_data(
+        department: str = Query("", max_length=32),
+        doctor: str = Query("", max_length=24),
+        day: date | None = Query(None, alias="date"),
+    ):
+        department, doctor = department.strip(), doctor.strip()
+        if not (department or doctor):
+            raise HTTPException(422, "请输入科室或医师关键词。")
+        if any(value and not re.fullmatch(r"[\w·・（）() -]+", value) for value in (department, doctor)):
+            raise HTTPException(422, "请输入有效的科室或医师关键词。")
+        try:
+            return public_schedule.search(department=department, doctor=doctor, day=day)
+        except ValueError as exc:
+            raise HTTPException(422, "请选择院方公开查询范围内的日期。") from exc
+
+    @app.get("/public-schedule/guides")
+    def public_schedule_guide(topic: str = "booking"):
+        if topic not in OFFICIAL_GUIDES:
+            raise HTTPException(404, "没有对应的公开指南。")
+        guide, backend = (public_guides.card(topic) if public_guides is not None
+                          else (OFFICIAL_GUIDES[topic], "official_source_card"))
+        return {"citations": [guide], "retrieval_backend": backend}
 
     @app.get("/catalog")
     def catalog():
@@ -202,39 +306,85 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
     def session(session_id: UUID):
         return service.state(str(session_id))
 
+    @app.get("/sessions/{session_id}/memory")
+    def session_memory(session_id: UUID):
+        session_key = str(session_id)
+        service.state(session_key)
+        status, data = from_thread.run(read_admin_memory, session_key)
+        if status == "unavailable":
+            raise HTTPException(503, "预约记忆暂不可用。")
+        return {**data, "status": status}
+
+    @app.put("/sessions/{session_id}/preferences")
+    def set_preferences(session_id: UUID, request: PreferencesInput):
+        session_key = str(session_id)
+        service.state(session_key)
+        if long_memory is None:
+            raise HTTPException(503, "当前模式无法保存常用条件。")
+        try:
+            from_thread.run(long_memory.set_preferences, session_key, request.model_dump(exclude_unset=True))
+        except ValueError as exc:
+            raise HTTPException(422, "请选择有效的模拟院区和科室。") from exc
+        except RedisError as exc:
+            raise HTTPException(503, "预约记忆暂不可用。") from exc
+        return session_memory(session_id)
+
+    @app.delete("/sessions/{session_id}/memory", status_code=204)
+    def clear_memory(session_id: UUID):
+        session_key = str(session_id)
+        service.set_time_clarification(session_key, False)
+        recent_key = (
+            working_key("echomind-hospital-demo", session_key) if working_redis is not None else None
+        )
+        try:
+            if long_memory is not None:
+                from_thread.run(long_memory.clear, session_key, recent_key)
+            elif recent_key is not None:
+                from_thread.run(working_redis.delete, recent_key)
+        except RedisError as exc:
+            raise HTTPException(503, "预约记忆暂不可用。") from exc
+        return Response(status_code=204)
+
     @app.post("/sessions/{session_id}/search")
     def search(session_id: UUID, request: SearchInput):
         session_key = str(session_id)
-        context = request.model_dump(mode="json")
-        return availability(session_key, context)
+        context = request.model_dump(mode="json", exclude={"daypart"})
+        return availability(session_key, context, daypart=request.daypart)
 
-    def availability(session_key: str, patch: dict, question: str = ""):
+    def availability(session_key: str, patch: dict, question: str = "", *, daypart=None, **chat_details):
         try:
             previous = service.state(session_key)["context"]
             if "date" not in patch and previous["date"] and previous["date"] < service.catalog()["today"]:
                 return result(service.state(session_key), "availability", "已保存的日期已过，请先选择新的就诊日期。",
-                              question=question)
+                              question=question, **chat_details)
             state = service.update_context(session_key, **patch)
             context = state["context"]
             changed_fields = [field for field in patch if previous.get(field) != context.get(field)]
             if not all(context.get(field) for field in ("campus", "department", "date")):
                 return result(state, "availability", "请补齐院区、科室和日期。已选择的条件会保留。",
-                              tools=("update_context",), question=question, changed_fields=changed_fields)
-            slots, alternative_slots = service.availability(**context)
+                              tools=("update_context",), question=question, changed_fields=changed_fields,
+                              **chat_details)
+            slots, alternative_slots = service.availability(**context, daypart=daypart)
         except (BookingConflict, BookingNotFound):
             raise
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         available = sum(slot["remaining"] > 0 for slot in slots)
+        period = DAYPARTS[daypart][0] if daypart else ""
         tools = ("update_context", "search_slots")
         if available:
-            message = f"找到 {available} 个可选时段。"
+            message = f"找到 {available} 个{period}可选时段。"
         else:
             tools += ("search_alternative_slots",)
-            message = ("当前院区已满，可查看其他院区同科室的可选时段。" if alternative_slots
-                       else "该日期没有可选时段，请更换日期或院区。")
+            if daypart:
+                message = (f"当前院区{period}没有可选时段，可查看其他院区同科室的{period}时段。"
+                           if alternative_slots else f"该日期{period}没有可选时段，请更换时段、日期或院区。")
+            else:
+                message = ("当前院区已满，可查看其他院区同科室的可选时段。" if alternative_slots
+                           else "该日期没有可选时段，请更换日期或院区。")
         return result(state, "availability", message, slots=slots, alternative_slots=alternative_slots,
-                      tools=tools, question=question, changed_fields=changed_fields)
+                      tools=tools, question=question, changed_fields=changed_fields,
+                      requested_daypart=daypart, **chat_details)
 
     @app.post("/sessions/{session_id}/select")
     def select(session_id: UUID, request: SlotInput):
@@ -272,29 +422,93 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
         session_key = str(session_id)
         state = service.state(session_key)
         intent = route_intent(request.message)
-        changes_requested = re.match(
-            r"^(?:那|帮我|请|可以|能不能)*(?:改到|改成|改为|换到|换成|换个|调整到|调整为)", request.message
-        )
-        if intent != "availability" and not (intent == "navigation" and changes_requested):
-            return result(state, intent, question=request.message)
+        catalog = service.catalog()
+        rule_patch, rule_error = {}, None
         try:
-            patch = _changes(request.message, service.catalog())
+            rule_patch = _changes(hospital_lookup_text(request.message), catalog)
         except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        if changes_requested and not patch:
-            return result(state, "availability", "请说明要改到哪个院区、科室或日期。", question=request.message)
-        return availability(session_key, patch, request.message)
+            rule_error = str(exc)
+        admin_memory = None
+        if agents is not None and hasattr(agents, "interpret"):
+            if re.fullmatch(r"(?:请问)?(?:我)?(?:上次|之前)(?:查了什么|查过什么|选的是什么|查号条件是什么)[？?。]?",
+                            request.message):
+                admin_memory = from_thread.run(read_admin_memory, session_key, "availability", "search_slots")
+                history_status, admin = admin_memory
+                summaries = admin["summaries"]
+                if history_status == "unavailable":
+                    reply = "暂时读不到历史查号摘要。"
+                elif not summaries:
+                    reply = "这个会话里还没有可回查的查号摘要。"
+                else:
+                    last = summaries[0]["context"]
+                    campus_labels = {entry["id"]: entry["name"] for entry in catalog["campuses"]}
+                    department_labels = {entry["id"]: entry["name"] for entry in catalog["departments"]}
+                    details = (campus_labels.get(last.get("campus")), department_labels.get(last.get("department")),
+                               last.get("date"))
+                    reply = "上次查号的条件是 " + "、".join(part for part in details if part) + "。"
+                return result(state, "availability", reply, admin_memory=admin_memory,
+                              plan_trace={"stage": "intent", "intent": "availability", "status": "history_lookup",
+                                          "model_calls": 0})
+            admin_memory = from_thread.run(read_admin_memory, session_key, intent)
+            _, admin = admin_memory
+            plan = from_thread.run(partial(
+                agents.interpret, request.message, state["context"], catalog=catalog, history=admin,
+                rule_patch=rule_patch, rule_error=rule_error, pending_time=state["time_clarification_pending"],
+            ))
+        else:
+            admin = {"preferences": {}}
+            plan = interpret_hospital_chat(
+                request.message, state["context"], catalog=catalog, rule_patch=rule_patch, rule_error=rule_error,
+                pending_time=state["time_clarification_pending"],
+            )
+            if rule_error and plan.intent == "availability" and plan.clarification:
+                raise HTTPException(422, rule_error)
+        details = {"plan_trace": plan.trace, "admin_memory": admin_memory,
+                   "supporting_intents": plan.supporting_intents}
+        if plan.clarification:
+            if plan.pending_time or state["time_clarification_pending"]:
+                state = service.set_time_clarification(
+                    session_key, plan.pending_time, expected_context=state["context"],
+                )
+            return result(state, plan.intent, plan.clarification, question=request.message, **details)
+        if plan.lookup:
+            patch = dict(plan.patch)
+            if re.match(r"^(?:请)?(?:按|用|使用)(?:我)?常用", request.message):
+                patch = {**admin["preferences"], **patch}
+            return availability(session_key, patch, request.message, daypart=plan.daypart, **details)
+        if state["time_clarification_pending"]:
+            state = service.set_time_clarification(session_key, False, expected_context=state["context"])
+        response_intent = plan.intent if agents is not None or plan.supporting_intents else intent
+        return result(state, response_intent, question=request.message, **details)
 
     return app
 
 
 def create_integrated_app() -> FastAPI:
-    """The Docker demo connects only to its dedicated Redis and Chroma services."""
+    """Build the demo around its dedicated Redis and Chroma services."""
     from redis import Redis
     from redis.asyncio import Redis as AsyncRedis
 
+    from memory.hospital_memory import HospitalMemory
     from workflows.hospital_agents import HospitalAgents
     from workflows.hospital_navigation import HospitalGuideSearch
+    from workflows.shenzhen_guides import ShenzhenGuides
+
+    provider = os.getenv("ECHOMIND_HOSPITAL_PROVIDER", "local").strip().lower()
+    if provider not in {"local", "deepseek"}:
+        raise RuntimeError("ECHOMIND_HOSPITAL_PROVIDER must be local or deepseek.")
+    key = ""
+    if provider == "deepseek":
+        key_file = os.getenv("ECHOMIND_HOSPITAL_DEEPSEEK_KEY_FILE", "").strip()
+        if key_file:
+            try:
+                key = Path(key_file).read_text(encoding="utf-8-sig").strip()
+            except (OSError, UnicodeError):
+                raise RuntimeError("Cannot read the configured hospital DeepSeek key file.") from None
+        else:
+            key = os.getenv("DEEPSEEK_API_KEY", "").strip()
+        if not key:
+            raise RuntimeError("Set DEEPSEEK_API_KEY or ECHOMIND_HOSPITAL_DEEPSEEK_KEY_FILE to enable DeepSeek.")
 
     redis_url = os.environ["ECHOMIND_HOSPITAL_REDIS_URL"]
     chroma_host = os.environ["ECHOMIND_HOSPITAL_CHROMA_HOST"]
@@ -302,11 +516,34 @@ def create_integrated_app() -> FastAPI:
     redis_client = Redis.from_url(redis_url, socket_timeout=3, socket_connect_timeout=3)
     redis_client.ping()
     guides = HospitalGuideSearch.open(host=chroma_host, port=chroma_port)
+    try:
+        public_guides = ShenzhenGuides.open(host=chroma_host, port=chroma_port)
+    except Exception:
+        # Official source cards remain available if the optional index cannot start.
+        public_guides = None
     working_redis = AsyncRedis.from_url(redis_url, socket_timeout=3, socket_connect_timeout=3)
+
+    client = None
+    if key:
+        from anthropic import AsyncAnthropic
+
+        client = AsyncAnthropic(
+            base_url="https://api.deepseek.com/anthropic", api_key=key, timeout=8.0, max_retries=0,
+        )
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        try:
+            yield
+        finally:
+            if client is not None:
+                await client.close()
+
     return create_app(
         HospitalBooking(redis_client=redis_client),
-        agents=HospitalAgents(guides.retrieve, retrieval_backend="chromadb"),
-        working_redis=working_redis,
+        agents=HospitalAgents(guides.retrieve, retrieval_backend="chromadb", deepseek_client=client),
+        working_redis=working_redis, lifespan=lifespan, long_memory=HospitalMemory(working_redis),
+        public_guides=public_guides,
     )
 
 

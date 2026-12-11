@@ -109,6 +109,14 @@ def get_guide(guide_id: str) -> dict | None:
     return guide.citation(guide_id) if guide else None
 
 
+def matched_guide_terms(message: str) -> list[str]:
+    """Return only public vocabulary from the simulated guide catalog."""
+    text = "".join(message.split()).lower()
+    return list(dict.fromkeys(
+        keyword for guide in _GUIDES.values() for keyword in guide.keywords if keyword in text
+    ))
+
+
 def retrieve_guidance(message: str, intent: str = "navigation") -> list[dict]:
     """Retrieve the most relevant versioned snippets, with an intent-specific anchor."""
     text = "".join(message.split())
@@ -173,6 +181,7 @@ class HospitalGuideSearch:
     """Use EchoMind's Chroma document and query path with a separate guide corpus."""
 
     COLLECTION_NAME = "echomind_hospital_guides_v1"
+    COLLECTION_DESCRIPTION = "EchoMind simulated hospital guides v1"
 
     def __init__(self, knowledge_base):
         self.knowledge_base = knowledge_base
@@ -186,7 +195,6 @@ class HospitalGuideSearch:
         settings = chromadb.Settings(anonymized_telemetry=False)
 
         class HospitalKnowledgeBase(KnowledgeBase):
-            # Own this collection and seed only the simulated guides.
             COLLECTION_NAME = cls.COLLECTION_NAME
 
             def __init__(self):
@@ -200,16 +208,17 @@ class HospitalGuideSearch:
                 self._use_server = bool(host)
                 self._collection = self._client.get_or_create_collection(
                     name=self.COLLECTION_NAME,
-                    metadata={"hnsw:space": "cosine", "description": "EchoMind simulated hospital guides v1"},
+                    metadata={"hnsw:space": "cosine", "description": cls.COLLECTION_DESCRIPTION},
                     embedding_function=HospitalGuideEmbedding(),
                 )
 
         knowledge_base = HospitalKnowledgeBase()
-        knowledge_base.add_documents([
-            {"title": guide.title, "content": _indexed_text(guide)}
-            for guide in _GUIDES.values()
-        ])
+        knowledge_base.add_documents(cls.seed_documents())
         return cls(knowledge_base)
+
+    @staticmethod
+    def seed_documents():
+        return [{"title": guide.title, "content": _indexed_text(guide)} for guide in _GUIDES.values()]
 
     def retrieve(self, message: str, intent: str = "navigation") -> list[dict]:
         short_message = "".join(message.split())

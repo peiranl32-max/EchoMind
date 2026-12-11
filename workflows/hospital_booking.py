@@ -13,7 +13,14 @@ HOSPITAL = "EchoMind 模拟医院"
 CAMPUSES = {"east": "东院区", "west": "西院区"}
 DEPARTMENTS = {"general": "全科医学科", "dental": "口腔科", "eye": "眼科"}
 TIMES = ("09:00", "10:30", "14:00")
+DAYPARTS = {
+    "morning": ("上午", 0, 12),
+    "afternoon": ("下午", 12, 18),
+    "evening": ("晚上", 18, 24),
+}
 DAYS_AHEAD = 13
+_HOSPITAL_TZ = timezone(timedelta(hours=8), "Asia/Shanghai")
+_TIME_CLARIFICATION = "time_or_date"
 
 
 class BookingNotFound(LookupError):
@@ -38,7 +45,7 @@ class HospitalBooking:
         redis_client=None,
         namespace: str = "echomind:hospital-demo:v1",
     ):
-        self._today = today if callable(today) else Date.today
+        self._today = today if callable(today) else lambda: datetime.now(_HOSPITAL_TZ).date()
         if isinstance(today, Date):
             self._today = lambda: today
         self._lock = Lock()
@@ -71,9 +78,21 @@ class HospitalBooking:
             self._validate_field(field, value)
 
         def update(session, _reserved):
+            session.pop("pending_clarification", None)
             if any(session["context"][field] != value for field, value in patch.items()):
                 session["context"].update(patch)
                 session["selected_slot"] = None
+
+        return self._operate(session_id, update)
+
+    def set_time_clarification(self, session_id: str, pending: bool, *, expected_context=None) -> dict:
+        def update(session, _reserved):
+            if expected_context is not None and session["context"] != expected_context:
+                return
+            if pending:
+                session["pending_clarification"] = _TIME_CLARIFICATION
+            else:
+                session.pop("pending_clarification", None)
 
         return self._operate(session_id, update)
 
@@ -81,18 +100,25 @@ class HospitalBooking:
         slots, _ = self.availability(campus, department, date)
         return slots
 
-    def availability(self, campus: str, department: str, date: str) -> tuple[list[dict], list[dict]]:
+    def availability(self, campus: str, department: str, date: str, *, daypart: str | None = None) -> tuple[list[dict], list[dict]]:
         for field, value in (("campus", campus), ("department", department), ("date", date)):
             self._validate_field(field, value)
 
+        times = TIMES
+        if daypart is not None:
+            if daypart not in DAYPARTS:
+                raise ValueError("请选择可查询的时段。")
+            _, start, end = DAYPARTS[daypart]
+            times = tuple(time for time in TIMES if start <= int(time[:2]) < end)
+
         def read_slots(reserved):
-            slots = [self._slot(f"{campus}.{department}.{date}.{time}", reserved) for time in TIMES]
+            slots = [self._slot(f"{campus}.{department}.{date}.{time}", reserved) for time in times]
             if any(slot["remaining"] > 0 for slot in slots):
                 return slots, []
             alternatives = [
                 self._slot(f"{other}.{department}.{date}.{time}", reserved)
                 for other in CAMPUSES if other != campus
-                for time in TIMES
+                for time in times
             ]
             return slots, [slot for slot in alternatives if slot["remaining"] > 0]
 
@@ -118,6 +144,7 @@ class HospitalBooking:
                 raise BookingConflict("所选时段与当前院区、科室或日期不一致，请重新查号。")
             self._check_available(slot)
             session["selected_slot"] = slot_id
+            session.pop("pending_clarification", None)
 
         return self._operate(session_id, select_slot)
 
@@ -260,7 +287,9 @@ class HospitalBooking:
         if raw_session is None:
             raise BookingNotFound("预约会话不存在，请重新开始。")
         session = json.loads(raw_session)
-        if not isinstance(session, dict) or set(session) != {"context", "selected_slot", "appointment"}:
+        if (not isinstance(session, dict)
+                or set(session) - {"pending_clarification"} != {"context", "selected_slot", "appointment"}
+                or session.get("pending_clarification") not in (None, _TIME_CLARIFICATION)):
             raise BookingUnavailable("模拟预约会话数据不可读。")
         return session
 
@@ -321,6 +350,7 @@ class HospitalBooking:
             "session_id": session_id,
             "context": session["context"].copy(),
             "selected_slot": self._slot(selected_id, reserved) if selected_id else None,
+            "time_clarification_pending": session.get("pending_clarification") == _TIME_CLARIFICATION,
             "appointment": {
                 "id": appointment["id"],
                 "status": appointment["status"],

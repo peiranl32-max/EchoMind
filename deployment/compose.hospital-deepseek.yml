@@ -1,0 +1,10 @@
+services:
+  app:
+    environment:
+      ECHOMIND_HOSPITAL_PROVIDER: deepseek
+      ECHOMIND_HOSPITAL_DEEPSEEK_KEY_FILE: /run/secrets/hospital_deepseek_key
+    secrets:
+      - hospital_deepseek_key
+secrets:
+  hospital_deepseek_key:
+    file: ${ECHOMIND_HOSPITAL_DEEPSEEK_SECRET_PATH:?Set the path to a private DeepSeek key file}

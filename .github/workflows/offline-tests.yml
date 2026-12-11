@@ -24,3 +24,5 @@ jobs:
           docker run --rm --network none \
             --mount "type=bind,source=$GITHUB_WORKSPACE,target=/project,readonly" \
             echomind-offline-tests
+      - name: Verify the hospital Compose definition
+        run: docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml config --quiet

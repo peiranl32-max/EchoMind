@@ -39,6 +39,7 @@ services:
       - ../agents:/source/agents:ro
       - ../core:/source/core:ro
       - ../memory:/source/memory:ro
+      - ../monitor:/source/monitor:ro
       - ../evaluation:/source/evaluation:ro
       - ../echomind_tools:/source/echomind_tools:ro
       - ../workflows:/source/workflows:ro

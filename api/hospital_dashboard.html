@@ -55,6 +55,8 @@
     #receipt .tag { margin-left: 8px; vertical-align: middle; }
     #receipt-body p { margin: 5px 0; }
     #receipt-body button { margin-top: 7px; margin-inline-end: 6px; }
+    #saved-appointments { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+    #saved-appointments li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     #booking-history { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
     #booking-history-list { margin: 6px 0 0; padding-inline-start: 20px; }
     #booking-history-list li + li { margin-top: 8px; }
@@ -87,7 +89,7 @@
   </style>
 </head>
 <body>
-<header><div class="shell"><strong>EchoMind</strong><a href="/docs">API 文档</a></div></header>
+<header><div class="shell"><strong>EchoMind</strong><a href="/public-schedule">深圳市中医院公开排班</a></div></header>
 <main class="shell">
   <div class="intro">
     <div>
@@ -99,6 +101,10 @@
 
   <div class="layout">
     <div class="stack">
+      <section class="panel" id="device-bookings" aria-labelledby="device-bookings-title" hidden>
+        <h2 id="device-bookings-title">本设备的模拟预约</h2>
+        <ul id="saved-appointments"></ul>
+      </section>
       <section class="panel" aria-labelledby="search-title">
         <h2 id="search-title">查找号源</h2>
         <form id="search" class="filters">
@@ -130,6 +136,7 @@
         <div id="receipt-body">
           <p id="booked-slot"></p>
           <p class="muted">预约编号 <span id="booking-id"></span></p>
+          <p class="muted" id="recovery-unavailable" hidden>浏览器未保存恢复入口，请保留当前标签页。</p>
           <p id="reschedule-note" class="muted" hidden>改期中。新时段确认后，原时段才会释放。</p>
           <button id="start-reschedule" type="button">改期</button>
           <button id="exit-reschedule" type="button" class="secondary" hidden>退出改期</button>
@@ -150,8 +157,16 @@
           <div><dt>记住的科室</dt><dd id="memory-department">未选择</dd></div>
           <div><dt>记住的日期</dt><dd id="memory-date">未选择</dd></div>
         </dl>
+        <details id="session-memory" hidden>
+          <summary>常用条件与历史摘要</summary>
+          <p id="saved-preferences" class="muted"></p>
+          <ol id="saved-summaries"></ol>
+          <button type="button" id="save-preferences" class="secondary">保存当前院区和科室</button>
+          <button type="button" id="clear-memory" class="secondary">清除历史与常用条件</button>
+          <p id="memory-feedback" role="status" class="muted"></p>
+        </details>
         <form id="chat" class="follow-up">
-          <label>变更条件或查询规则<input name="message" required maxlength="200" placeholder="例如 那改到明天" disabled></label>
+          <label>变更条件或查询规则<input name="message" required maxlength="200" placeholder="例如 日期不变，改去西院" disabled></label>
           <button type="submit" class="secondary" disabled>发送</button>
         </form>
         <p class="muted" style="margin-top:8px"><small>也可问「取消规则是什么」。请勿输入真实证件号、联系方式或病历。</small></p>
@@ -178,6 +193,8 @@
   const status = document.querySelector("#status");
   const key = "echomind-hospital-session";
   const rescheduleKey = key + ":reschedule";
+  const deviceBookingPrefix = key + ":confirmed:";
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
   const labels = { campus: new Map(), department: new Map(), date: new Map() };
   const agents = {
     navigation: "就诊导航助手", availability: "号源查询助手", booking: "预约办理助手",
@@ -192,9 +209,13 @@
     confirm_booking: "复查余号并确认预约", cancel_booking: "取消预约并释放号源",
     reschedule_booking: "复查新余号并交换预约时段"
   };
+  const intents = {navigation: "就诊导航", availability: "号源查询", booking: "预约", cancel: "取消",
+    reschedule: "改期", visit: "就诊须知"};
+  const dayparts = {morning: "上午", afternoon: "下午", evening: "晚上"};
 
   let state = null;
   let resultContext = null;
+  let resultDaypart = null;
   let slots = [];
   let alternativeSlots = [];
   let busy = true;
@@ -222,6 +243,108 @@
     } catch { return null; }
   }
 
+  function readDeviceBooking(storageKey) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (saved && uuid.test(saved.bookingId) && typeof saved.label === "string" &&
+          Number.isFinite(saved.savedAt)) return saved;
+    } catch { /* Storage may contain an expired or unreadable entry. */ }
+    return null;
+  }
+
+  function rememberAppointment() {
+    byId("recovery-unavailable").hidden = true;
+    const appointment = state?.appointment;
+    if (!appointment || !uuid.test(state.session_id) || !uuid.test(appointment.id)) return;
+    const storageKey = deviceBookingPrefix + state.session_id;
+    const previous = readDeviceBooking(storageKey);
+    try {
+      if (activeBooking()) {
+        const label = describe(appointment.slot);
+        if (previous?.bookingId !== appointment.id || previous.label !== label) {
+          localStorage.setItem(storageKey, JSON.stringify({ bookingId: appointment.id, label, savedAt: Date.now() }));
+        }
+      } else if (previous?.bookingId === appointment.id) {
+        localStorage.removeItem(storageKey);
+      }
+    } catch {
+      byId("recovery-unavailable").hidden = !activeBooking();
+    }
+  }
+
+  function renderDeviceBookings() {
+    const saved = [];
+    try {
+      for (const storageKey of Object.keys(localStorage)) {
+        if (!storageKey.startsWith(deviceBookingPrefix)) continue;
+        const sessionId = storageKey.slice(deviceBookingPrefix.length);
+        if (!uuid.test(sessionId) || sessionId === state?.session_id) continue;
+        const booking = readDeviceBooking(storageKey);
+        if (booking) saved.push({ sessionId, ...booking });
+      }
+    } catch { /* Recovery is optional when browser storage is blocked. */ }
+    saved.sort((left, right) => right.savedAt - left.savedAt);
+    byId("device-bookings").hidden = !saved.length;
+    byId("saved-appointments").replaceChildren(...saved.map((booking, index) => {
+      const row = el("li");
+      const label = el("span", booking.label);
+      label.id = "device-booking-" + index;
+      const button = el("button", "恢复预约", "secondary");
+      button.type = "button";
+      button.disabled = busy || !state;
+      button.setAttribute("aria-describedby", label.id);
+      button.onclick = () => restoreDeviceBooking(booking);
+      row.append(label, button);
+      return row;
+    }));
+  }
+
+  async function restoreDeviceBooking(saved) {
+    if (busy || !state) return;
+    busy = true;
+    renderControls();
+    announce("正在核对本设备保存的预约…");
+    try {
+      const restored = await request("/sessions/" + encodeURIComponent(saved.sessionId));
+      if (restored.appointment?.id !== saved.bookingId || restored.appointment.status !== "confirmed") {
+        throw Object.assign(new Error(), { status: 404 });
+      }
+      state = restored;
+      storedSession(state.session_id);
+      saveReschedule(null);
+      resultContext = resultDaypart = null;
+      slots = [];
+      alternativeSlots = [];
+      search.reset();
+      search.elements.date.value = search.elements.date.min;
+      chat.reset();
+      byId("session-memory").hidden = true;
+      renderState();
+      renderEvidence({});
+      refreshMemory().catch(() => {});
+      announce("已恢复模拟预约，可以查看确认单。");
+      byId("receipt-title").focus();
+    } catch (error) {
+      if (error.status === 404) {
+        const storageKey = deviceBookingPrefix + saved.sessionId;
+        if (readDeviceBooking(storageKey)?.bookingId === saved.bookingId) {
+          try { localStorage.removeItem(storageKey); } catch { /* Storage may be disabled. */ }
+        }
+        announce("此前保存的预约已失效，可以在当前会话继续查询。", true);
+      } else {
+        announce("暂时无法恢复预约，请检查连接后再试。", true);
+      }
+    } finally {
+      busy = false;
+      renderControls();
+      renderDeviceBookings();
+    }
+  }
+
+  window.addEventListener("storage", event => {
+    if (!event.key || event.key.startsWith(deviceBookingPrefix)) renderDeviceBookings();
+  });
+
   function rescheduleActive() {
     return activeBooking() && reschedule?.booking_id === state.appointment.id &&
       reschedule.original_slot_id === state.appointment.slot.id &&
@@ -238,6 +361,7 @@
 
   function confirmCandidate() {
     if (!state?.selected_slot) return null;
+    if (resultDaypart && !slots.some(slot => slot.id === state.selected_slot.id)) return null;
     if (!activeBooking()) return state.selected_slot;
     return rescheduleActive() && reschedule.slot_id === state.selected_slot.id ? state.selected_slot : null;
   }
@@ -254,6 +378,7 @@
       options.body = JSON.stringify(body);
     }
     const response = await fetch(path, options);
+    if (response.status === 204) return null;
     const data = await response.json();
     if (!response.ok) {
       const error = new Error(typeof data.detail === "string" ? data.detail : "请检查输入的院区、科室和日期。");
@@ -284,6 +409,9 @@
     byId("start-reschedule").disabled = disabled || !activeBooking();
     byId("exit-reschedule").disabled = disabled;
     byId("cancel").disabled = disabled || !activeBooking();
+    byId("save-preferences").disabled = disabled || !(state?.context.campus && state?.context.department);
+    byId("clear-memory").disabled = disabled;
+    for (const button of document.querySelectorAll("#saved-appointments button")) button.disabled = disabled;
   }
 
   function renderBookingHistory(history) {
@@ -324,10 +452,14 @@
       byId("reschedule-note").hidden = !rescheduleActive();
       byId("cancel").hidden = !activeBooking() || rescheduleActive();
     }
+    rememberAppointment();
+    renderDeviceBookings();
 
     const candidate = confirmCandidate();
     byId("results").hidden = !resultContext && !candidate;
-    text("results-label", resultContext ? describe(resultContext) : "上次选择的时段已从会话恢复。");
+    const daypart = dayparts[resultDaypart];
+    text("results-label", resultContext ? describe(resultContext) + (daypart ? " · " + daypart : "") :
+      "上次选择的时段已从会话恢复。");
     byId("slots").replaceChildren(...slots.map(slot => {
       const row = el("div", undefined, "slot");
       const information = el("div");
@@ -388,16 +520,69 @@
     }));
     byId("trace-list").replaceChildren(...trace.map(item => {
       const stage = {
-        route: () => "角色路由 · " + (agents[item.agent] || item.agent) + (item.runtime ? " · EchoMind AgentOrchestrator" : ""),
+        route: () => "角色路由 · " + (agents[item.agent] || item.agent) +
+          (item.supporting_agents?.length ? " · 协作 " + item.supporting_agents.map(role => agents[role] || role).join("、") : ""),
+        intent: () => "意图识别 · " + (intents[item.intent] || item.intent) +
+          (item.model_calls ? " · DeepSeek " + (item.stop_reason === "max_tokens" ? "输出截断" : item.status) : "") +
+          (item.stop_reason ? " · " + item.stop_reason : ""),
         memory: () => "会话记忆 · " + (item.changed_fields.map(field => fields[field] || field).join("、") || "沿用已确认条件"),
         retrieve: () => "指南检索 · " + (item.backend === "chromadb" ? "ChromaDB · " : "") + (item.source_ids.join("、") || "无引用"),
         tool: () => "工具调用 · " + (tools[item.name] || item.name),
+        model: () => "DeepSeek · " + item.model + " · " +
+          (item.status === "ok" ? "指南答复已校验" : "已使用本地指南（" +
+            ({unavailable: "接口不可用", invalid_response: "引用校验失败", truncated: "输出截断"}[item.status] || item.status) + "）") +
+          (item.stop_reason ? " · " + item.stop_reason : "") +
+          (item.usage ? " · " + (item.usage.input_tokens ?? "—") + " / " +
+            (item.usage.output_tokens ?? "—") + " tokens" : ""),
+        composer: () => "多角色答复合成 · " + (item.status === "ok" ? "已完成" : "部分完成"),
         protocol: () => "输出校验 · " + item.status,
-        working_memory: () => "Redis 工作记忆 · " + (item.status === "ok" ? "读取 " + item.prior_turns + " 轮历史" : "暂不可用")
+        working_memory: () => "Redis 工作记忆 · " + (item.status === "ok" ? "读取 " + item.prior_turns + " 轮历史" : item.status === "disabled" ? "未启用" : "暂不可用"),
+        history_memory: () => "历史摘要 · " + (item.status === "ok" ? (item.summary_used ? "已载入" : "暂无记录") : item.status === "disabled" ? "未启用" : "暂不可用")
       };
       return el("li", stage[item.stage] ? stage[item.stage]() : item.stage);
     }));
   }
+
+  async function refreshMemory() {
+    const sessionId = state.session_id;
+    const data = await request("/sessions/" + sessionId + "/memory");
+    if (state?.session_id !== sessionId) return;
+    byId("session-memory").hidden = data.status === "disabled";
+    const saved = Object.entries(data.preferences).map(([field, value]) => fields[field] + " " + fieldLabel(field, value));
+    text("saved-preferences", saved.length ? "常用条件  " + saved.join("、") : "尚未保存常用条件。");
+    byId("saved-summaries").replaceChildren(...data.summaries.map(summary => {
+      const parts = Object.entries(summary.context).map(([field, value]) => fieldLabel(field, value));
+      return el("li", [intents[summary.intent] || summary.intent, ...parts].join(" · "));
+    }));
+  }
+
+  async function editMemory(clear) {
+    if (busy || !state) return;
+    const endpoint = "/sessions/" + state.session_id;
+    busy = true;
+    renderControls();
+    try {
+      if (clear) {
+        await request(endpoint + "/memory", "DELETE");
+      } else {
+        const {campus, department} = state.context;
+        await request(endpoint + "/preferences", "PUT", {campus, department});
+      }
+      await refreshMemory();
+      text("memory-feedback", clear ? "历史与常用条件已清除。" : "常用条件已保存，可说「按常用条件查号」。");
+    } catch {
+      text("memory-feedback", "暂时无法更新预约记忆，请稍后再试。");
+    } finally {
+      busy = false;
+      renderControls();
+    }
+  }
+
+  byId("save-preferences").onclick = () => editMemory(false);
+  byId("clear-memory").onclick = () => editMemory(true);
+  byId("session-memory").addEventListener("toggle", () => {
+    if (byId("session-memory").open && state) refreshMemory().catch(() => {});
+  });
 
   async function operate(action, body) {
     if (busy || !state) return;
@@ -407,14 +592,17 @@
     try {
       const result = await request("/sessions/" + state.session_id + "/" + action, "POST", body);
       const changed = Object.keys(fields).some(field => state.context[field] !== result.context[field]);
+      const searched = action === "search" ||
+        result.trace.some(item => item.stage === "tool" && item.name === "search_slots");
       if (action === "reschedule") {
         slots = [];
         alternativeSlots = [];
-        resultContext = null;
-      } else if (action === "search" || result.slots.length || changed) {
+        resultContext = resultDaypart = null;
+      } else if (searched || result.slots.length || changed) {
         slots = result.slots;
         alternativeSlots = result.alternative_slots || [];
         resultContext = Object.values(result.context).every(Boolean) ? { ...result.context } : null;
+        resultDaypart = result.requested_daypart || null;
       } else {
         const affected = result.selected_slot || result.appointment?.slot;
         if (affected) slots = slots.map(slot => slot.id === affected.id ? affected : slot);
@@ -429,9 +617,10 @@
       }
       renderState();
       renderEvidence(result);
+      if (byId("session-memory").open) refreshMemory().catch(() => {});
       announce(action === "select" && rescheduleActive() ? "已选新时段。原预约仍有效，请核对后确认改期。" : result.message);
       if (action === "chat") chat.reset();
-      if (action === "search" && resultContext) byId("slots-title").focus();
+      if (searched && resultContext) byId("slots-title").focus();
       if (["confirm", "cancel", "reschedule"].includes(action)) byId("receipt-title").focus();
       return result;
     } catch (error) {
@@ -445,7 +634,9 @@
 
   async function selectAlternative(slot) {
     const { campus, department, date } = slot;
-    const result = await operate("search", { campus, department, date });
+    const filters = { campus, department, date };
+    if (resultDaypart) filters.daypart = resultDaypart;
+    const result = await operate("search", filters);
     if (!result) return;
     if (result.slots.some(candidate => candidate.id === slot.id && candidate.remaining > 0)) {
       await operate("select", { slot_id: slot.id });
@@ -459,7 +650,7 @@
       state = await request("/sessions/" + state.session_id);
       slots = [];
       alternativeSlots = [];
-      resultContext = null;
+      resultContext = resultDaypart = null;
       if (rescheduleActive()) {
         saveReschedule({ ...reschedule, slot_id: null });
         renderState();
@@ -547,6 +738,7 @@
       catch { reschedule = null; }
       if (!rescheduleActive()) saveReschedule(null);
       renderState();
+      refreshMemory().catch(() => {});
       announce("");
     } catch {
       announce("无法载入预约页面。请检查服务连接后刷新。", true);

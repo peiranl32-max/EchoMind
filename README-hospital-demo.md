@@ -2,6 +2,8 @@
 
 用户选择院区、科室和日期，查询模拟号源、选择时段、确认预约、改期或取消。查号后输入「那改到明天」，助手沿用院区和科室，更新查询日期和号源。科室由用户选择。
 
+模拟查号也支持按上午、下午或晚上筛选。模糊的时间变化会先请用户澄清，随后可沿用原查询条件继续。包含查号和退号规则的混合请求会同时返回查询结果与指南，用户仍在页面上确认预约操作。
+
 ## 启动集成版
 
 在 EchoMind 仓库根目录运行。Compose 会构建挂号服务依赖镜像，启动独立的 Redis 和 ChromaDB，并从当前项目加载挂号源码。首次构建需要访问镜像和 Python 包仓库，无需模型密钥。
@@ -14,11 +16,33 @@ docker compose --env-file deployment/compose.defaults -f deployment/compose.hosp
 
 需要单独看无依赖服务的本地原型时，可运行 `python -m uvicorn api.hospital_demo:app --host 127.0.0.1 --port 8013`。该模式用进程内数据和关键词查找，和集成版的数据各自独立。
 
+## 深圳市中医院公开排班
+
+打开 <http://127.0.0.1:8012/public-schedule>，按科室或医师名称查询，可选择单个日期。页面展示医院公开的出诊日期、时段、院区、门诊科室和医师，覆盖院方提供的当天及未来七天。每次结果附官网来源和本次数据获取时间。院方未发布更新时间时，页面将其标为未知。来源不可用时标明缓存或失败状态。
+
+公开排班是出诊安排，挂号由用户在官方渠道完成。页面的「前往官方挂号」打开医院提供的微信公众号挂号说明，真实排班查询独立于模拟预约。公开指南使用独立的 ChromaDB 集合，模拟预约和 DeepSeek 咨询沿用原流程。深圳市中医院排班与预约链接见[出诊查询](https://www.szszyy.cn/VisitEnquiries/index.aspx)及[预约挂号](https://www.szszyy.cn/HospitalRegister/index.aspx)。
+
+## DeepSeek 指南答复
+
+默认使用确定性的本地模型接口。可通过 Compose 附加配置启用 DeepSeek 的 Anthropic 兼容接口，模型固定为 `deepseek-flash`。本地规则和字符向量处理预约说法，候选意图接近时可请 DeepSeek 在候选范围内判别。指南咨询可由模型组织经校验的简短开场和指南引用。混合咨询会把不同任务交给相应角色并行检索，再合成引用。
+
+模型输入限于模拟指南、匹配的公开词、模拟院区与科室名称及近期行政主题。聊天原文、预约编号、证件、病历及查询日期留在本地。两次调用上限分别用于判别和答复，接口失败时使用本地路径。查号与预约写入由应用处理，确认、取消和改期仍需要页面确认。页面执行记录展示模型结果、停止原因和降级，API 同时记录用量。
+
+使用仓库外已有的私有密钥文件，文件只含 DeepSeek API key。下面变量填写文件路径。Compose 将文件只读挂载到挂号应用。
+
+```powershell
+$env:ECHOMIND_HOSPITAL_DEEPSEEK_SECRET_PATH = 'C:\path\to\private\deepseek-key.txt'
+docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml -f deployment/compose.hospital-deepseek.yml up --build -d --wait
+Invoke-RestMethod http://127.0.0.1:8012/health
+```
+
+`/health` 返回 `chat_provider: deepseek` 表示配置已启用。发送指南问题才会产生模型用量。直接运行集成版 Python 工厂时也可设置 `ECHOMIND_HOSPITAL_PROVIDER=deepseek` 并通过进程环境提供 `DEEPSEEK_API_KEY`。要切回本地模式，使用原来的单 Compose 文件重新启动。
+
 ## 演示流程
 
 1. 选择东院区和全科医学科，点击「查询号源」。打开「指南依据」查看本次查询的来源和执行记录。
 2. 在右侧发送「那改到明天」。确认院区、科室沿用，日期刷新。展开执行记录可以看到 Redis 读到的先前轮次。
-3. 选择一个有余量的时段并确认。页面显示模拟预约编号和状态。刷新页面后，仍可通过当前会话查看确认单。
+3. 也可输入「科室照旧，挪去西院，哪天还是原来那天」或「能不能晚一点？」来体验条件复用和澄清。选择一个有余量的时段并确认，刷新后可在当前会话查看确认单。
 4. 点击确认单上的「取消预约」，再查号核对余量已恢复。发送「怎么退号？」可以查看相关指南原文。
 5. 演示并发时，两个独立浏览器会话都选择同一个余量为 1 的时段。先确认的会话得到确认单，另一会话得到满号提示，可重新查号改选。
 
@@ -30,21 +54,25 @@ docker compose --env-file deployment/compose.defaults -f deployment/compose.hosp
 
 确认单下方的「预约操作记录」展示同一笔预约的首次确认、历次成功改期以及取消。改期同时显示原时段和新时段。旧预约仅显示已保存的操作记录。
 
+关闭页面后，可以在同一浏览器通过「恢复预约」找回已确认的模拟预约。新标签页默认开始独立会话，手动选择恢复才会切回原会话。
+
 当前院区该科室当天没有可选时段时，查询页列出其他院区同科室、同日期的可用时段。点选备选后切换院区并重新查询余量，预约或改期仍需在确认单上确认。
 
 ## 实现
 
-- 预约领域角色通过 EchoMind 现有 `AgentOrchestrator` 调度。三个角色沿用 `BaseAgent` 工具循环和结构化引用校验。演示使用确定性的本地模型接口，每轮执行真实检索，付费模型调用为零。
+- 预约领域角色通过 EchoMind 现有 `AgentOrchestrator` 调度。三个角色沿用 `BaseAgent` 工具循环和结构化引用校验。默认模式用确定性的本地模型接口，每轮执行 ChromaDB 检索。
 - 现有 `KnowledgeBase` 读写独立的 ChromaDB 挂号指南集合。向量由本地字符特征计算。输出中的每条引用都可回查模拟指南原文。预约服务提供实际模拟号源和状态。
 - Redis 按随机会话 ID 存放预约条件，并沿用 EchoMind 的工作记忆格式记录近期办理轮次。模型任务收到的是办理记录和当前条件。工作记忆记录由服务生成，用户自由输入不会写入工作记忆。
+- 页面可主动保存常用院区和科室，再用「按常用条件查号，日期是明天」调用。可用「上次查了什么？」回查同一会话的历史条件。历史摘要最多保存 32 条，最后一次写入后保留 30 天。页面可清除摘要、常用条件与近期记录。
 - Redis 事务一起提交预约状态与余量。确认时再次检查号源，重复确认和取消不会重复扣减或释放。聊天只修改查询条件，确认、改期及取消通过对应按钮执行。改期请求包含原时段与预约修订号，防止旧页面覆盖已更新的预约。
+- `/monitor` 提供当前进程的累计角色路径、模型调用、用量、降级与截断统计。`/metrics` 提供 Prometheus 指标。
 
 示例中的指南、院区、号源和确认单均属模拟。页面不要求填写就诊人资料。
 
 ## 验证
 
 ```powershell
-python -m pytest -q tests/test_hospital_demo.py
+python -m pytest -q tests/test_hospital_demo.py tests/test_hospital_memory.py tests/test_hospital_eval.py
 ```
 
 集成版启动后，用 Node.js 20+ 安装一次浏览器验收依赖：
@@ -60,4 +88,6 @@ npm --prefix scripts/hospital-acceptance exec -- playwright install chromium
 npm --prefix scripts/hospital-acceptance run acceptance
 ```
 
-验收覆盖对话改日期、改期成功、并发导致改期失败后保留原预约、取消释放号源、操作记录和跨院区查号。验收使用独立会话，并清理本次创建的模拟预约。可用 `ECHOMIND_HOSPITAL_URL` 指定其他本地实例。
+验收覆盖对话改日期、改期成功、并发冲突保留原预约、关页恢复、取消释放号源及跨院区查号。验收使用独立会话，并清理本次创建的模拟预约。可设置 `ECHOMIND_HOSPITAL_URL` 指向隔离实例，使用 `ECHOMIND_HOSPITAL_EXPECT_PROVIDER=local` 或 `deepseek` 核对目标模式。浏览器流程应保持零模型调用。
+
+[固定挂号场景评测](evaluation/hospital_eval.md) 支持本地回归和显式启用的 DeepSeek 真实回归，并为每个场景记录输入、依据和实际调用。浏览器验收验证模拟预约流程，可在两种模式运行。真实模型答复的验证由固定场景评测完成。
