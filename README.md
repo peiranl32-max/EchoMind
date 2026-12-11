@@ -35,6 +35,8 @@ GitHub Actions 运行离线 Python 测试，测试容器关闭网络。挂号的
 
 [挂号固定场景评测](evaluation/hospital_eval.md) 单独验证条件提取、多轮记忆、指南依据、角色协作和预约状态。
 
+[本次发布验收摘要](evaluation/hospital_release_validation.md) 记录测试版本、两种模式的固定集结果和实际模型用量。
+
 ## 代码导航
 
 | 路径 | 用途 |
