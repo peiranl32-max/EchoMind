@@ -235,7 +235,7 @@ async function main() {
     await savedPage.close();
     const nextVisit = await makePage(patientContext);
     await nextVisit.page.getByText(memoryHeading, { exact: true }).click();
-    await nextVisit.page.getByText('已保存 1 条跨会话查号记录', { exact: false }).waitFor();
+    await nextVisit.page.getByText('已保存 1 条跨会话行政记录', { exact: false }).waitFor();
     const foundHistory = await makeChat(nextVisit.page, '上次查口腔科是哪天？');
     assert.match(foundHistory.message, /口腔科/);
     assert.ok(foundHistory.message.includes(originalDate));
@@ -279,6 +279,15 @@ async function main() {
     assert.ok(crossDevice.message.includes(newDate));
     assert.equal(crossDevice.trace.find(step => step.stage === 'history_memory').recall_backend, 'chromadb');
     assert.equal(crossDevice.appointment, null);
+    if (provider === 'local') {
+      await makeChat(nextVisit.page, '西院区口腔科初诊报到要带什么？');
+      const laterGuide = await makeChat(separateVisit.page, '初诊要带什么？');
+      const remembered = laterGuide.trace.find(step => step.stage === 'route');
+      assert.ok(remembered.memory_summary_count >= 1, 'Authorized dialogue summary reached the later Agent');
+      assert.equal(laterGuide.context.department, null);
+      assert.equal(laterGuide.appointment, null);
+      await separateVisit.page.getByText(/咨询「.*」指南/).first().waitFor();
+    }
     const detail = await json(await http.get(separateVisit.session + '/trace/tool/' + crossDevice.request_id));
     assert.equal(detail.request_id, crossDevice.request_id);
     assert.ok(detail.trace.some(item => item.stage === 'route'));

@@ -30,6 +30,11 @@ _TOPIC_CONJUNCTION = re.compile(
 )
 _NEGATED_CLAUSE = re.compile(r"^(?:(?:请|先|暂时)\s*)*(?:不是|不要|不用|无需|别)")
 _NEGATED_APPOINTMENT = re.compile(r"取消|退号|改期|改约|确认预约|更改预约")
+_STATED_PREFERENCE = re.compile(
+    r"^(?:我的常用(?:院区|科室)(?:是|为)|我(?:最喜欢|更喜欢|喜欢|偏好|更倾向(?:于)?|"
+    r"(?:一般|通常|经常|平时|常)(?:都)?(?:会)?(?:优先)?(?:选(?:择)?|去|在|查|看|用)))"
+)
+_CONDITIONAL_MEMORY = re.compile(r"如果|假如|万一|或者|还是|是不是|也许|可能|引用|不是|不会|除了")
 _DAYPART_WORDS = {
     "morning": ("上午", "早上", "早晨"),
     "afternoon": ("下午", "午后"),
@@ -87,6 +92,20 @@ def public_intent_terms(message):
     text = "".join(message.split())
     terms = (*matched_guide_terms(text), *(term for values in _PHRASES.values() for term in values if term in text))
     return list(dict.fromkeys(terms))
+
+
+def administrative_memory_signal(question, intent):
+    """Restrict memory extraction to administrative clauses and explicit personal preference statements."""
+    text = "".join(question.split())
+    if outside_hospital_scope(text):
+        return (), ()
+    clauses = _active_clauses(text)
+    topics = tuple(clause for clause in clauses if intent in _clause_topics(clause)
+                   and not _CONDITION_EXCLUSION.search(clause))
+    preferences = tuple(clause[match.end():] for clause in clauses
+                        if (match := _STATED_PREFERENCE.match(clause))
+                        and not (_CONDITION_EXCLUSION.search(clause) or _CONDITIONAL_MEMORY.search(clause)))
+    return topics, preferences
 
 
 def _clause_topics(text):

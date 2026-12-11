@@ -164,7 +164,7 @@
           <button type="button" id="save-preferences" class="secondary">保存当前院区和科室</button>
           <button type="button" id="clear-memory" class="secondary">清除本次会话记忆</button>
           <p id="memory-feedback" role="status" class="muted"></p>
-          <p class="muted">可选保存此浏览器的模拟查号条件，供新会话回查。最多保留 32 条，最后一次查号后保留 30 天。</p>
+          <p class="muted">可选保存此浏览器的模拟查号条件和行政咨询摘要，供新会话回查。最多保留 32 条，最后一次记录后保留 30 天。</p>
           <p id="browser-memory-summary" class="muted"></p>
           <button type="button" id="refresh-memory-profile" class="secondary" hidden>更新预约偏好画像</button>
           <p id="generated-memory-profile" class="muted"></p>
@@ -626,7 +626,9 @@
     text("saved-preferences", saved.length ? "常用条件  " + saved.join("、") : "尚未保存常用条件。");
     byId("saved-summaries").replaceChildren(...data.summaries.map(summary => {
       const parts = Object.entries(summary.context).map(([field, value]) => fieldLabel(field, value));
-      return el("li", [intents[summary.intent] || summary.intent, ...parts].join(" · "));
+      const topic = intents[summary.intent] || summary.intent;
+      const label = summary.actions?.includes("discuss_guide") ? "咨询「" + topic + "」指南" : topic;
+      return el("li", [label, ...parts].join(" · "));
     }));
     const profile = data.profile;
     if (token && data.status === "ok" && !profile?.active) {
@@ -647,7 +649,7 @@
     const activity = accountActive ? Object.entries(profile.recent_actions || {})
       .map(([name, count]) => (intents[name] || name) + " " + count + " 次").join("、") : "";
     text("browser-memory-summary", profile?.active
-      ? "已保存 " + profile.summary_count + (accountActive ? " 条跨设备行政记录" : " 条跨会话查号记录") +
+      ? "已保存 " + profile.summary_count + (accountActive ? " 条跨设备行政记录" : " 条跨会话行政记录") +
         (favorites.length ? "。常用条件：" + favorites.join("、") : "") +
         (activity ? "。办理统计：" + activity : "") + "。"
       : "跨会话记忆已关闭。");

@@ -44,6 +44,13 @@ _GUIDANCE_LEADS = {
 }
 _TOOL = "search_knowledge_base"
 _NO_GUIDES = "暂时没有可核对的模拟预约指南。"
+_MEMORY_CONDITIONS = {"campus": CAMPUSES, "department": DEPARTMENTS}
+_MEMORY_CONDITION_INTENTS = {"navigation", "availability", "booking", "reschedule", "visit"}
+_MEMORY_RECORD_LIMIT = 3
+_MEMORY_OBSERVATION_LIMIT = 32
+_MEMORY_PROMPT = (
+    "administrative_memory 里的历史和偏好只用于理解提问，当前条件、预约状态和号源只能依据本轮已核对的信息。"
+)
 _GUIDANCE_PROMPT = (
     "你是模拟医院的预约指南助手。结合任务、已选条件、近期行政话题和匹配词，从 source_references 中选出"
     "直接回答问题的编号。每项不同的任务都要覆盖，保留规则条件和步骤顺序。只输出一个 JSON 对象，"
@@ -82,6 +89,7 @@ class _HospitalRequest(Request):
     route_peer: AgentType | None = None
     route_confidence: float = 1.0
     document_intents: tuple[str, ...] = ()
+    administrative_memory: dict = field(default_factory=dict)
 
 
 class _HospitalAgent(BaseAgent):
@@ -107,15 +115,15 @@ class _HospitalAgent(BaseAgent):
             )
             req.skills = tuple(skill.name for skill in self._skill_manager.skills
                                if f"\n### {skill.name}\n" in req.skill_prompt)
-        if req.skill_prompt:
-            return f"{self.system_prompt}\n\n{req.skill_prompt}"
-        return self.system_prompt
+        return "\n\n".join(part for part in (self.system_prompt, req.skill_prompt,
+                              _MEMORY_PROMPT if req.administrative_memory else "") if part)
 
     def _build_role_packet(self, req):
         return json.dumps({
             "role": self.profile.role,
             "intent": req.hospital_intent,
-            "working_memory": req.history or [],
+            "recent_topics": _safe_recent_topics(req.history),
+            **({"administrative_memory": req.administrative_memory} if req.administrative_memory else {}),
         }, ensure_ascii=False)
 
 
@@ -151,7 +159,8 @@ class _HospitalOrchestrator(AgentOrchestrator):
                          retrieval_status="not_run", retrieval_intents=intents, retrieval_evidence=[],
                          retrieval_model_order=(),
                          supporting_intents=(), branches={}, skill_prompt="", skills=(),
-                         executor=None, executor_role=None)
+                         executor=None, executor_role=None,
+                         administrative_memory=_branch_memory(req.administrative_memory, intents))
         req.branches[agent_type] = branch
         return branch
 
@@ -209,6 +218,8 @@ class _GuideTransport:
 
 
 class HospitalAgents:
+    accepts_administrative_memory = True
+
     def __init__(self, retrieve=None, *, retrieval_backend="lexical", deepseek_client=None,
                  deepseek_model="deepseek-flash", role_models=None, integrated=False, skill_manager=None,
                  routing_journal=None, managed_documents=False):
@@ -259,13 +270,18 @@ class HospitalAgents:
         )
         if self._deepseek_client is None or not plan.model_candidates:
             return plan
+        memory = _administrative_context(history, plan.model_candidates, include_profile=False)
         safe_inputs = {"candidates": plan.model_candidates, "terms": public_intent_terms(question),
                        "local_pattern": plan.trace["candidate_rule"],
                        "local_embedding": plan.trace["candidate_embedding_scores"],
-                       "recent_topics": _safe_recent_topics((history or {}).get("summaries", []))}
-        output, trace = await self._query_deepseek(_INTENT_PROMPT, safe_inputs, max_tokens=80,
+                       "recent_topics": _safe_recent_topics((history or {}).get("summaries", [])),
+                       **({"administrative_memory": memory} if memory else {})}
+        prompt = f"{_INTENT_PROMPT}\n\n{_MEMORY_PROMPT}" if memory else _INTENT_PROMPT
+        output, trace = await self._query_deepseek(prompt, safe_inputs, max_tokens=80,
                                                    agent="intent", purpose="intent")
-        trace = {**trace, "stage": "intent"}
+        if trace["model_calls"]:
+            trace.update(_memory_trace(memory))
+        trace["stage"] = "intent"
         if output is not None and set(output) in ({"intent"}, {"intent", "confidence"}):
             intent, confidence = output.get("intent"), output.get("confidence", 1.0)
             if intent in plan.model_candidates and type(confidence) in {float, int} and 0 <= confidence <= 1:
@@ -319,7 +335,7 @@ class HospitalAgents:
         }
 
     async def run(self, intent, *, question="", context=None, message=None, history=None, supporting_intents=(),
-                  allow_retrieval_model=True):
+                  allow_retrieval_model=True, administrative_memory=None):
         _, public_role, role, task = _ROLES[intent]
         support = tuple(dict.fromkeys(x for x in supporting_intents if x in _ROLES and x != intent))
         eligible = not support and message is None and can_reroute_guide(question, intent)
@@ -331,7 +347,11 @@ class HospitalAgents:
         if selection["primary"] != public_role:
             peer = AgentType.TECHNICAL
             public_role, role = _ROLES["availability"][1:3]
-        guide_only = self._deepseek_client is not None and message is None and not outside_hospital_scope(question)
+        scope_allowed = not outside_hospital_scope(question)
+        guide_only = self._deepseek_client is not None and message is None and scope_allowed
+        memory = _administrative_context(administrative_memory, (intent, *support)) if scope_allowed else {}
+        recent_topics = _safe_recent_topics(history) if scope_allowed else []
+        current_conditions = _safe_conditions(context)
         terms = public_intent_terms(question) if guide_only else []
         model_order, retrieval_model = (), None
         if terms and allow_retrieval_model and not support and self._retrieval_backend == "mcp-stdio":
@@ -340,7 +360,9 @@ class HospitalAgents:
                 model_order, retrieval_model = await self._plan_retrieval(candidates, terms, public_role)
         req = _HospitalRequest(
             message=task, user_id="hospital-demo", conv_id="hospital-demo",
-            context=json.dumps(context, ensure_ascii=False) if context else "", history=history,
+            context=json.dumps(current_conditions, ensure_ascii=False) if current_conditions else "",
+            history=[{"role": "assistant", "content": topic} for topic in recent_topics],
+            administrative_memory=memory,
             intent=IntentCategory.QUERY, intent_group="hospital", urgency=UrgencyLevel.LOW,
             hospital_intent=intent, question=question, trusted_message=message, supporting_intents=support,
             retrieval_model_order=model_order, route_peer=peer, request_id=str(uuid4()),
@@ -369,7 +391,7 @@ class HospitalAgents:
              "orchestration_backend": "langgraph" if self._orchestrator._graph_runner is not None else "native",
              "execution_backend": next((branch.executor for branch in branches if branch.executor is not None), None),
              "skills": list(dict.fromkeys(skill for branch in branches for skill in branch.skills)),
-             "model_calls": 0, "request_id": result.request_id},
+             "model_calls": 0, "request_id": result.request_id, **_memory_trace(memory)},
             *([retrieval_model] if retrieval_model is not None else []),
             *retrieval,
             *({"stage": "tool", "agent": _ROLE_NAMES[AgentType(tool["agent_type"])], "name": tool["tool_name"],
@@ -387,8 +409,8 @@ class HospitalAgents:
         if (terms and complete and citations and all(doc["id"] != "scope" and "version" not in doc for doc in citations)
                 and (retrieval_model is None or retrieval_model["status"] == "ok")):
             answer, citations, model_trace = await self._deepseek_guidance(
-                role, intent, terms, context or {}, answer, citations,
-                required_sources, _safe_recent_topics(history),
+                role, intent, terms, current_conditions, answer, citations,
+                required_sources, recent_topics, memory,
                 "\n\n".join(dict.fromkeys(branch.skill_prompt for branch in branches if branch.skill_prompt)),
                 public_role,
             )
@@ -415,7 +437,7 @@ class HospitalAgents:
         return (), trace
 
     async def _deepseek_guidance(self, role, intent, terms, context, fallback, citations,
-                                 required_sources, prior_topics, skill_prompt, public_role):
+                                 required_sources, prior_topics, memory, skill_prompt, public_role):
         source = materials({"policy_evidence": [{**doc, "content": doc["text"]} for doc in citations]})
         catalog = source["catalog"]
         openings = ({_GUIDANCE_LEADS[key] for key in required_sources if key in _GUIDANCE_LEADS}
@@ -424,19 +446,19 @@ class HospitalAgents:
             "role": role,
             "intent": intent,
             "matched_terms": terms,
-            "context": {
-                field: labels[value] for field, labels in (("campus", CAMPUSES), ("department", DEPARTMENTS))
-                if (value := context.get(field)) in labels
-            },
+            "context": context,
             "recent_topics": prior_topics,
+            **({"administrative_memory": memory} if memory else {}),
             "required_source_ids": required_sources,
             "allowed_openings": sorted(openings),
             "source_references": {key: item["quote"] for key, item in catalog.items()},
             "reference_source_ids": {key: item["source_id"] for key, item in catalog.items()},
         }
-        prompt = f"{_GUIDANCE_PROMPT}\n\n{skill_prompt}" if skill_prompt else _GUIDANCE_PROMPT
+        prompt = "\n\n".join(part for part in (_GUIDANCE_PROMPT, skill_prompt, _MEMORY_PROMPT if memory else "") if part)
         output, trace = await self._query_deepseek(prompt, input_data, max_tokens=256,
                                                    agent=public_role, purpose="answer")
+        if trace["model_calls"]:
+            trace.update(_memory_trace(memory))
         if (not isinstance(output, dict) or set(output) != {"format", "summary", "policy_refs"}
                 or not isinstance(opening := output["summary"], str) or opening and opening not in openings
                 or not isinstance(refs := output["policy_refs"], list) or not refs
@@ -508,9 +530,81 @@ def _unique_keys(pairs):
 def _safe_recent_topics(history):
     topics = []
     for item in history or []:
+        if not isinstance(item, dict):
+            continue
         value = item.get("intent")
         if not isinstance(value, str):
-            value = item.get("content", "").removeprefix("历史预约摘要。").split("。", 1)[0]
+            content = item.get("content", "")
+            if not isinstance(content, str):
+                continue
+            value = content.removeprefix("历史预约摘要。").split("。", 1)[0]
         if value in _ROLES and value not in topics:
             topics.append(value)
     return topics[:4]
+
+
+def _safe_conditions(context):
+    if not isinstance(context, dict):
+        return {}
+    return {name: labels[value] for name, labels in _MEMORY_CONDITIONS.items()
+            if isinstance(value := context.get(name), str) and value in labels}
+
+
+def _administrative_context(admin, intents, *, include_profile=True):
+    if not isinstance(admin, dict):
+        return {}
+    summaries = []
+    for item in admin.get("summaries", []):
+        if not isinstance(item, dict) or item.get("intent") not in intents:
+            continue
+        actions = item.get("actions")
+        dialogue = isinstance(actions, (list, tuple)) and "discuss_guide" in actions
+        entry = {"intent": item["intent"], "source": "dialogue" if dialogue else "operation",
+                 **_safe_conditions(item.get("context"))}
+        if entry not in summaries:
+            summaries.append(entry)
+        if len(summaries) == _MEMORY_RECORD_LIMIT:
+            break
+    result = {"related_summaries": summaries} if summaries else {}
+    if not include_profile:
+        return result
+    profile = admin.get("profile")
+    if not isinstance(profile, dict) or profile.get("active") is not True:
+        return result
+    preferences = {}
+    fields = dict(_MEMORY_CONDITIONS) if _MEMORY_CONDITION_INTENTS.intersection(intents) else {}
+    fields["intent"] = {intent: intent for intent in intents}
+    generated = profile.get("generated")
+    if not isinstance(generated, dict):
+        return result
+    for name, labels in fields.items():
+        item = generated.get(name)
+        if not isinstance(item, dict):
+            continue
+        value, count = item.get("value"), item.get("observations")
+        if (isinstance(value, str) and value in labels and type(count) is int
+                and 2 <= count <= _MEMORY_OBSERVATION_LIMIT):
+            preferences[name] = {"value": labels[value], "observations": count}
+    if preferences:
+        result["observed_preferences"] = preferences
+    return result
+
+
+def _branch_memory(memory, intents):
+    summaries = [item for item in memory.get("related_summaries", []) if item["intent"] in intents]
+    conditions_apply = bool(_MEMORY_CONDITION_INTENTS.intersection(intents))
+    preferences = {
+        name: item for name, item in memory.get("observed_preferences", {}).items()
+        if (item["value"] in intents if name == "intent" else conditions_apply)
+    }
+    result = {"related_summaries": summaries} if summaries else {}
+    if preferences:
+        result["observed_preferences"] = preferences
+    return result
+
+
+def _memory_trace(memory):
+    if not memory:
+        return {}
+    return {"memory_summary_count": len(memory.get("related_summaries", [])),
+            "memory_profile_fields": sorted(memory.get("observed_preferences", {}))}

@@ -71,7 +71,8 @@ class HospitalMonitor:
             return
         fields = {
             "route": ("agent", "primary_agent", "supporting_agents", "actual_agents", "intent",
-                      "orchestration_backend", "routing_reason", "routing_confidence"),
+                      "orchestration_backend", "routing_reason", "routing_confidence",
+                      "memory_summary_count", "memory_profile_fields"),
             "tool": ("agent", "name", "success", "latency_ms"),
             "retrieve": ("agent", "intent", "status", "backend", "source_ids", "query_count"),
             "protocol": ("status", "response_complete", "stop_reason"),
@@ -117,6 +118,8 @@ class HospitalMonitor:
                     routes[agent] += 1
             if stage in ("intent", "model") and item.get("model_calls"):
                 events["model_calls"] += item["model_calls"]
+                if item.get("purpose") == "profile_background":
+                    events["background_profile_model_calls"] += item["model_calls"]
                 statuses[f"{stage}:{status}"] += 1
                 events["input_tokens"] += item.get("usage", {}).get("input_tokens", 0)
                 events["output_tokens"] += item.get("usage", {}).get("output_tokens", 0)
@@ -163,7 +166,7 @@ class HospitalMonitor:
         with self._lock:
             counts = {key: self._counts[key] for key in (
                 "responses", "model_calls", "input_tokens", "output_tokens",
-                "truncated_model_calls", "incomplete", "degraded", "monitor_fallback",
+                "truncated_model_calls", "incomplete", "degraded", "monitor_fallback", "background_profile_model_calls",
             )}
             mean_ms = self._duration_ms / counts["responses"] if counts["responses"] else 0.0
             recent = len(self._recent_requests)

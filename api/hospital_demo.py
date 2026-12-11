@@ -128,7 +128,7 @@ def _memory_profile_key(request: Request):
 def create_app(booking: HospitalBooking | None = None, *, agents=None, working_redis=None, lifespan=None,
                long_memory=None, public_schedule=None, public_guides=None, skill_manager=None,
                runtime_status=None, alert_webhook=None, guide_by_id=get_guide, operations=None, model_config=None,
-               handoffs=None) -> FastAPI:
+               handoffs=None, profile_background=None) -> FastAPI:
     service = booking if booking is not None else HospitalBooking()
     monitor = HospitalMonitor()
 
@@ -137,6 +137,8 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
         async with AsyncExitStack() as resources:
             if lifespan is not None:
                 await resources.enter_async_context(lifespan(app))
+            if profile_background is not None:
+                resources.push_async_callback(profile_background.aclose)
             if alert_webhook:
                 await resources.enter_async_context(monitor.webhook(alert_webhook))
             yield
@@ -146,6 +148,18 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
         agents.model_available = monitor.model_available
         agents.role_model_allowed = monitor.role_model_allowed
         agents.route_role_scores = monitor.routing_scores
+
+    def record_profile_usage(report, purpose):
+        if not report.get("model_calls"):
+            return
+        model = {name: report[name] for name in ("model_calls", "usage", "stop_reason") if name in report}
+        monitor.record([{"stage": "model", "agent": "memory", "purpose": purpose,
+                         "status": "ok" if report["status"] == "generated" else report["status"], **model}],
+                       0, chat_response=False)
+
+    if profile_background is not None:
+        profile_background.observe = partial(record_profile_usage, purpose="profile_background")
+        profile_background.model_available = monitor.model_available
     if operations is not None:
         app.include_router(operations)
     public_enabled = _public_schedule_enabled()
@@ -278,7 +292,9 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
         if getattr(agents, "integrated", False):
             options["allow_retrieval_model"] = allow_retrieval_model
         recent = [{"role": turn["role"], "content": turn["content"]} for turn in history]
-        if admin["summaries"]:
+        if getattr(agents, "accepts_administrative_memory", False):
+            options["administrative_memory"] = admin
+        elif admin["summaries"]:
             latest = admin["summaries"][0]
             fields = "；".join(f"{name}={value}" for name, value in latest["context"].items())
             recent.insert(0, {"role": "assistant", "content": f"历史预约摘要。{latest['intent']}。{fields}"})
@@ -303,10 +319,21 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
             "stage": "working_memory", "backend": "redis" if working_redis is not None else "disabled",
             "status": memory_status, "prior_turns": len(history),
         })
-        if long_memory is not None and tools:
+        if long_memory is not None:
             try:
-                await long_memory.record(state["session_id"], intent=intent, context=state["context"], tools=tools,
-                                         profile_key=profile_key)
+                recorded = False
+                if tools:
+                    recorded = await long_memory.record(state["session_id"], intent=intent, context=state["context"],
+                                                        tools=tools, profile_key=profile_key)
+                elif (message is None and question and hasattr(long_memory, "record_dialogue")
+                      and report.get("citations") and all(doc.get("id") != "scope" for doc in report["citations"])
+                      and any(item["stage"] == "protocol" and item.get("status") == "structured_valid"
+                              and item.get("response_complete") is True for item in report["trace"])
+                      and not any(item.get("stop_reason") == "max_tokens" for item in report["trace"])):
+                    recorded = await long_memory.record_dialogue(state["session_id"], question=question, intent=intent,
+                                                                 profile_key=profile_key)
+                if recorded and profile_key and profile_background is not None:
+                    profile_background.schedule(profile_key)
             except (RedisError, ValueError):
                 admin_status = "unavailable"
         report["trace"].append({
@@ -512,11 +539,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
             report = await long_memory.refresh_profile(key)
         except (RedisError, ValueError):
             raise HTTPException(503, "跨会话记忆暂不可用。") from None
-        if report.get("model_calls"):
-            model = {name: report[name] for name in ("model_calls", "usage", "stop_reason") if name in report}
-            monitor.record([{"stage": "model", "agent": "memory", "purpose": "profile",
-                             "status": "ok" if report["status"] == "generated" else report["status"], **model}],
-                           0, chat_response=False)
+        record_profile_usage(report, "profile")
         return JSONResponse(report, headers={"Cache-Control": "no-store"})
 
     @app.get("/memory/accounts/current", status_code=204)
@@ -695,6 +718,7 @@ def create_integrated_app() -> FastAPI:
     from core.skill_loader import SkillManager
     from evaluation.routing_policy.hospital import open_hospital_journal
     from memory.hospital_memory import HospitalHistoryIndex, HospitalMemory, memory_profile_generator
+    from memory.hospital_profile_background import HospitalProfileBackground
     from workflows.hospital_agents import HospitalAgents
     from workflows.hospital_navigation import HospitalGuideSearch, hospital_guide_backend
 
@@ -804,6 +828,8 @@ def create_integrated_app() -> FastAPI:
         working_redis, history_index=history_index,
         profile_generator=memory_profile_generator(client, model_config.get("chat_model", "deepseek-flash")),
     )
+    background_enabled = os.getenv("ECHOMIND_HOSPITAL_BACKGROUND_PROFILE_ENABLED", "").strip().lower() == "true"
+    profile_background = HospitalProfileBackground(long_memory) if background_enabled and client is not None else None
     return create_app(
         booking,
         agents=HospitalAgents(retrieve_guides, retrieval_backend="mcp-stdio", deepseek_client=client,
@@ -812,7 +838,7 @@ def create_integrated_app() -> FastAPI:
                               routing_journal=route_journal, managed_documents=True),
         working_redis=working_redis, lifespan=lifespan, long_memory=long_memory,
         public_guides=public_guides, skill_manager=skills, runtime_status=stack_status,
-        model_config=model_config, handoffs=handoffs,
+        model_config=model_config, handoffs=handoffs, profile_background=profile_background,
         alert_webhook=os.getenv("ECHOMIND_HOSPITAL_ALERT_WEBHOOK", "").strip(),
         guide_by_id=getattr(guides, "citation", get_guide),
         operations=create_operations_router(booking=booking, redis=working_redis,

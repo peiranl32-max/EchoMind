@@ -90,6 +90,8 @@ class MemoryRedis:
             self.ltrim(history, 0, limit - 1)
             self.expire(marker, ttl)
             self.expire(history, ttl)
+            return 1
+        return 0
 
     async def delete(self, *keys):
         for key in keys:

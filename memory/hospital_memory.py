@@ -9,7 +9,10 @@ from datetime import date
 from hashlib import sha256
 from secrets import token_hex
 
+from redis.exceptions import RedisError
+
 from workflows.hospital_booking import CAMPUSES, DEPARTMENTS
+from workflows.hospital_language import administrative_memory_signal
 from workflows.hospital_navigation import HospitalGuideEmbedding
 
 
@@ -24,6 +27,7 @@ _ACTIONS = {
     "update_context": "更新查号条件", "search_slots": "查询号源", "search_alternative_slots": "其他院区 备选号源",
     "select_slot": "选择时段", "confirm_booking": "确认预约", "reschedule_booking": "改期预约",
     "cancel_booking": "取消预约",
+    "discuss_guide": "咨询预约指南",
 }
 _HISTORY_QUERY = re.compile(
     r"(?:请问)?(?:我)?(?:上次|之前|先前)"
@@ -46,6 +50,9 @@ _HISTORY_FIELDS = {
 _HISTORY_FIELDS["department"]["dental"] += ("牙科", "牙医")
 _HISTORY_FIELDS["department"]["eye"] += ("眼睛科",)
 _HISTORY_FILLERS = re.compile(r"查询条件|就诊|日期|号源|余量|时段|挂号|预约|(?:的|和|与|在|\s)+")
+_STATED_PREFERENCE_FILLERS = re.compile(r"就诊|院区|科室|选(?:择)?|去|在|查|看|用|的|和|与")
+_LOCATION_NAMES = sorted({label for names in _HISTORY_FIELDS.values() for labels in names.values() for label in labels},
+                         key=len, reverse=True)
 _EMBEDDING = HospitalGuideEmbedding()
 _HISTORY_LIMIT = 32
 _RECALL_LIMIT = 6
@@ -70,6 +77,19 @@ if #items ~= #ARGV - 4 then return 0 end
 for i = 1, #items do
     if items[i] ~= ARGV[i + 4] then return 0 end
 end
+redis.call('SET', KEYS[4], ARGV[3], 'EX', ARGV[4])
+return 1
+"""
+_CLAIM_AUTOMATIC_PROFILE = """
+if redis.call('GET', KEYS[1]) ~= ARGV[1] or redis.call('GET', KEYS[3]) ~= ARGV[2] then
+    return -1
+end
+local items = redis.call('LRANGE', KEYS[2], 0, -1)
+if #items ~= #ARGV - 4 then return -1 end
+for i = 1, #items do
+    if items[i] ~= ARGV[i + 4] then return -1 end
+end
+if redis.call('GET', KEYS[4]) == ARGV[3] then return 0 end
 redis.call('SET', KEYS[4], ARGV[3], 'EX', ARGV[4])
 return 1
 """
@@ -98,14 +118,22 @@ def _iso_date(value):
     return None
 
 
-def _summary(intent, context, actions):
+def _summary(intent, context, actions, *, stated_preferences=None):
     if not isinstance(intent, str) or intent not in _INTENTS:
         raise ValueError("Unrecognized simulated hospital intent.")
     fields = _known_preferences(context)
+    safe_actions = list(dict.fromkeys(action for action in actions if isinstance(action, str) and action in _ACTIONS))
+    if "discuss_guide" in safe_actions:
+        # A dialogue signal has no transaction proof and never stores a date.
+        result = {"intent": intent, "context": fields, "actions": ["discuss_guide"]}
+        stated = {field: value for field, value in _known_preferences(stated_preferences or {}).items()
+                  if fields.get(field) == value}
+        if stated:
+            result["stated_preferences"] = stated
+        return result
     if day := _iso_date(context.get("date")):
         fields["date"] = day
-    safe_actions = [action for action in actions if isinstance(action, str) and action in _ACTIONS]
-    return {"intent": intent, "context": fields, "actions": list(dict.fromkeys(safe_actions))}
+    return {"intent": intent, "context": fields, "actions": safe_actions}
 
 
 def _preferences_from_redis(values):
@@ -121,14 +149,27 @@ def _parse_summary(raw):
     if (not isinstance(item, dict) or not isinstance(item.get("context"), dict)
             or not isinstance(item.get("actions"), list)):
         raise ValueError("Malformed simulated hospital summary.")
-    return _summary(item.get("intent"), item["context"], item["actions"])
+    stated = item.get("stated_preferences")
+    if stated is not None and not isinstance(stated, dict):
+        raise ValueError("Malformed simulated hospital stated preferences.")
+    return _summary(item.get("intent"), item["context"], item["actions"], stated_preferences=stated)
+
+
+def _profile_context(summary):
+    if "discuss_guide" in summary["actions"]:
+        return summary.get("stated_preferences", {})
+    return summary["context"]
+
+
+def _preference_counts(summaries):
+    contexts = [_profile_context(summary) for summary in summaries]
+    return {field: Counter(context[field] for context in contexts if field in context) for field in _PREFERENCE_VALUES}
 
 
 def _profile_view(active, summaries):
     favorites = {}
     favorite_counts = {}
-    for field in _PREFERENCE_VALUES:
-        counts = Counter(item["context"][field] for item in summaries if field in item["context"])
+    for field, counts in _preference_counts(summaries).items():
         if counts:
             value, count = counts.most_common(1)[0]
             favorites[field] = value
@@ -141,18 +182,38 @@ def historical_search_query(message):
     return _HISTORY_QUERY.fullmatch(message) is not None or _SEMANTIC_HISTORY_QUERY.fullmatch(message) is not None
 
 
+def _matched_fields(topic):
+    return {field: {value for value, labels in names.items() if any(label in topic for label in labels)}
+            for field, names in _HISTORY_FIELDS.items()}
+
+
+def _only_location_phrase(clause):
+    for label in _LOCATION_NAMES:
+        clause = clause.replace(label, "")
+    return not _STATED_PREFERENCE_FILLERS.sub("", clause)
+
+
+def _dialogue_summary(question, intent):
+    if intent not in _INTENTS or historical_search_query(question):
+        return None
+    topics, preferences = administrative_memory_signal(question, intent)
+    preferences = tuple(clause for clause in preferences if _only_location_phrase(clause))
+    accepted = _matched_fields(" ".join((*topics, *preferences)))
+    fields = {field: next(iter(values)) for field, values in accepted.items() if len(values) == 1}
+    stated_fields = _matched_fields(" ".join(preferences))
+    stated = {field: value for field, value in fields.items() if value in stated_fields[field]}
+    if not topics and not stated:
+        return None
+    return _summary(intent, fields, ("discuss_guide",), stated_preferences=stated)
+
+
 def _mentioned_context(query):
     match = _HISTORY_QUERY.fullmatch(query) or _SEMANTIC_HISTORY_QUERY.fullmatch(query)
     topic = (match.group("topic") or "") if match else query
-    fields = {
-        field: {value for value, labels in names.items() if any(label in topic for label in labels)}
-        for field, names in _HISTORY_FIELDS.items()
-    }
+    fields = _matched_fields(topic)
     dates = _DATE_MENTION.findall(topic)
     fields["date"] = {value for day in dates if (value := _iso_date(day))}
-    variants = sorted({label for names in _HISTORY_FIELDS.values() for labels in names.values() for label in labels},
-                      key=len, reverse=True)
-    for label in (*variants, *fields["date"]):
+    for label in (*_LOCATION_NAMES, *fields["date"]):
         topic = topic.replace(label, "")
     if match and _HISTORY_FILLERS.sub("", topic):
         return None
@@ -234,8 +295,7 @@ class HospitalHistoryIndex:
 
 
 def _profile_patterns(summaries):
-    counts = {field: Counter(item["context"][field] for item in summaries if field in item["context"])
-              for field in _PREFERENCE_VALUES}
+    counts = _preference_counts(summaries)
     counts["intent"] = Counter(item["intent"] for item in summaries)
     return {field: dict(values) for field, values in counts.items() if max(values.values(), default=0) >= 2}
 
@@ -264,12 +324,19 @@ def _profile_revision(rows):
     return sha256(json.dumps(encoded, ensure_ascii=False).encode()).hexdigest()
 
 
+def _patterns_revision(patterns):
+    """The model receives counts; dates and input ordering do not cause another refresh."""
+    return "counts:" + sha256(json.dumps(patterns, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def _read_generated(raw, rows, patterns):
     if not raw:
         return None
     try:
         cached = json.loads(raw)
-        if not isinstance(cached, dict) or cached.get("revision") != _profile_revision(rows):
+        if not isinstance(cached, dict) or cached.get("revision") not in {
+            _patterns_revision(patterns), _profile_revision(rows),
+        }:
             return None
         return _validated_profile(cached.get("content"), patterns)
     except (TypeError, ValueError):
@@ -325,6 +392,10 @@ class HospitalMemory:
         marker, history = cls._profile_keys(profile_key)
         return marker, history, marker + ":refresh", marker + ":generated"
 
+    @staticmethod
+    def _automatic_key(marker):
+        return marker + ":automatic-attempt"
+
     async def enable_profile(self, profile_key):
         if not _PROFILE_TOKEN.fullmatch(profile_key):
             raise ValueError("Invalid browser memory key.")
@@ -348,16 +419,19 @@ class HospitalMemory:
         return bool(exists)
 
     async def clear_profile(self, profile_key):
-        await self._redis.delete(*self._generated_keys(profile_key))
+        keys = self._generated_keys(profile_key)
+        await self._redis.delete(*keys, self._automatic_key(keys[0]))
 
-    async def refresh_profile(self, profile_key):
+    async def refresh_profile(self, profile_key, *, automatic=False):
         marker_key, history_key, lock_key, generated_key = self._generated_keys(profile_key)
         answer = {"model_calls": 0}
         async with self._redis.pipeline(transaction=True) as pipe:
             pipe.get(marker_key)
             pipe.lrange(history_key, 0, _HISTORY_LIMIT - 1)
             pipe.get(generated_key)
-            marker, rows, cached = await pipe.execute()
+            if automatic:
+                pipe.get(self._automatic_key(marker_key))
+            marker, rows, cached, *background = await pipe.execute()
         if not marker:
             return {**answer, "status": "inactive"}
         summaries = [_parse_summary(raw) for raw in rows]
@@ -370,6 +444,9 @@ class HospitalMemory:
         if self._profile_generator is None:
             return {**answer, "status": "local", "profile": statistics}
 
+        revision = _patterns_revision(patterns)
+        if automatic and background[0] in (revision, revision.encode()):
+            return {**answer, "status": "unchanged"}
         lock = token_hex(16)
         if not await self._redis.set(lock_key, lock, ex=_PROFILE_LOCK_TTL, nx=True):
             return {**answer, "status": "busy"}
@@ -384,19 +461,26 @@ class HospitalMemory:
                 return {**answer, "status": "changed"}
             if generated := _read_generated(cached, rows, patterns):
                 return {**answer, "status": "cached", "profile": {**statistics, "generated": generated}}
+            if automatic:
+                claimed = await self._redis.eval(
+                    _CLAIM_AUTOMATIC_PROFILE, 4, marker_key, history_key, lock_key, self._automatic_key(marker_key),
+                    marker, lock, revision, _TTL, *rows,
+                )
+                if claimed != 1:
+                    return {**answer, "status": "unchanged" if claimed == 0 else "changed"}
             answer["model_calls"] = 1
             try:
                 response = await self._profile_generator(patterns)
             except Exception as exc:
                 logger.warning("Hospital memory profile unavailable (%s)", type(exc).__name__)
                 return {**answer, "status": "unavailable", "profile": statistics}
-            answer["stop_reason"] = response.stop_reason
-            if isinstance(response.usage, dict):
-                answer["usage"] = {field: response.usage[field] for field in ("input_tokens", "output_tokens")
-                                   if type(response.usage.get(field)) is int}
-            if response.stop_reason != "end_turn":
+            answer["stop_reason"] = getattr(response, "stop_reason", None)
+            if isinstance(usage := getattr(response, "usage", None), dict):
+                answer["usage"] = {field: usage[field] for field in ("input_tokens", "output_tokens")
+                                   if type(usage.get(field)) is int}
+            if answer["stop_reason"] != "end_turn":
                 return {**answer, "status": "invalid", "profile": statistics}
-            content = response.content
+            content = getattr(response, "content", None)
             if (not isinstance(content, list) or len(content) != 1 or not isinstance(content[0], dict)
                     or content[0].get("type") != "text" or not isinstance(raw := content[0].get("text"), str)
                     or len(raw) > 250):
@@ -406,16 +490,36 @@ class HospitalMemory:
             except (ValueError, TypeError):
                 return {**answer, "status": "invalid", "profile": statistics}
             canonical = json.dumps({field: item["value"] for field, item in generated.items()})
-            record = json.dumps({"revision": _profile_revision(rows), "content": canonical})
-            saved = await self._redis.eval(
-                _SAVE_GENERATED_PROFILE, 4, marker_key, history_key, lock_key, generated_key,
-                marker, lock, record, _TTL, *rows,
-            )
+            record = json.dumps({"revision": revision, "content": canonical})
+            try:
+                saved = await self._redis.eval(
+                    _SAVE_GENERATED_PROFILE, 4, marker_key, history_key, lock_key, generated_key,
+                    marker, lock, record, _TTL, *rows,
+                )
+                if not saved:
+                    async with self._redis.pipeline(transaction=True) as pipe:
+                        pipe.get(marker_key)
+                        pipe.lrange(history_key, 0, _HISTORY_LIMIT - 1)
+                        latest_marker, latest_rows = await pipe.execute()
+                    if latest_marker == marker and latest_rows != rows:
+                        latest_patterns = _profile_patterns([_parse_summary(raw) for raw in latest_rows])
+                        if _patterns_revision(latest_patterns) == revision:
+                            # The model input is still current even if the stored episodes changed.
+                            saved = await self._redis.eval(
+                                _SAVE_GENERATED_PROFILE, 4, marker_key, history_key, lock_key, generated_key,
+                                marker, lock, record, _TTL, *latest_rows,
+                            )
+            except RedisError as exc:
+                logger.warning("Hospital memory profile could not be saved (%s)", type(exc).__name__)
+                return {**answer, "status": "unavailable", "profile": statistics}
             if not saved:
                 return {**answer, "status": "changed"}
             return {**answer, "status": "generated", "profile": {**statistics, "generated": generated}}
         finally:
-            await self._redis.eval(_REMOVE_PROFILE_LOCK, 1, lock_key, lock)
+            try:
+                await self._redis.eval(_REMOVE_PROFILE_LOCK, 1, lock_key, lock)
+            except RedisError as exc:
+                logger.warning("Hospital memory profile lock could not be released (%s)", type(exc).__name__)
 
     async def read(self, session_id, *, intent=None, action=None, query="", match_context=False, profile_key=None):
         summary_key, preferences_key = self._keys(session_id)
@@ -476,7 +580,7 @@ class HospitalMemory:
             if profile_key.startswith("em_"):
                 result["profile"]["kind"] = "account"
                 result["profile"]["recent_actions"] = dict(Counter(
-                    item["intent"] for item in shared if item["intent"] in _INTENTS
+                    item["intent"] for item in shared if "discuss_guide" not in item["actions"]
                 ))
         if query:
             result["recall"] = recall
@@ -486,23 +590,34 @@ class HospitalMemory:
 
     async def record(self, session_id, *, intent, context, tools=(), profile_key=None):
         """Save only validated administrative operations and conditions."""
-        summary_key, _ = self._keys(session_id)
         payload = _summary(intent, context, tools)
+        profile_keys = self._profile_keys(profile_key) if profile_key is not None else ()
+        share = (intent == "availability" and "search_slots" in payload["actions"]) or (
+            bool(profile_key and profile_key.startswith("em_"))
+            and any(action in {"confirm_booking", "reschedule_booking", "cancel_booking"}
+                    for action in payload["actions"])
+        )
+        return await self._record_summary(session_id, payload, profile_keys if share else ())
+
+    async def record_dialogue(self, session_id, *, question, intent, profile_key=None):
+        """Store an administrative dialogue signal and report an authorized shared append."""
+        if payload := _dialogue_summary(question, intent):
+            profile_keys = self._profile_keys(profile_key) if profile_key is not None else ()
+            return await self._record_summary(session_id, payload, profile_keys)
+        return False
+
+    async def _record_summary(self, session_id, payload, profile_keys):
+        summary_key, _ = self._keys(session_id)
         encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-        profile_keys = self._profile_keys(profile_key) if profile_key is not None else None
         async with self._redis.pipeline(transaction=True) as pipe:
             pipe.lpush(summary_key, encoded)
             pipe.ltrim(summary_key, 0, _HISTORY_LIMIT - 1)
             pipe.expire(summary_key, _TTL)
-            share = (intent == "availability" and "search_slots" in payload["actions"]) or (
-                bool(profile_key and profile_key.startswith("em_"))
-                and any(action in {"confirm_booking", "reschedule_booking", "cancel_booking"}
-                        for action in payload["actions"])
-            )
-            if profile_keys and share:
+            if profile_keys:
                 # A concurrent clear removes the marker before any later write can recreate the profile.
                 pipe.eval(_APPEND_PROFILE, 2, *profile_keys, encoded, _HISTORY_LIMIT, _TTL)
-            await pipe.execute()
+            results = await pipe.execute()
+        return bool(profile_keys and results[-1])
 
     async def set_preferences(self, session_id, preferences):
         """Update supplied fields atomically; explicit null removes a field."""
