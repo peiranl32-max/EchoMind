@@ -125,7 +125,9 @@ def build_graph(orch):
         return {'decision': decision, 't0': time.monotonic() if decision.multi_agent else s['t0']}
 
     def dispatch(s):
-        return [Send('actor', {'req': s['req'], 'planned': kind, 'slot': i})
+        prepare = getattr(orch, '_prepare_branch', None)
+        req = s['req']
+        return [Send('actor', {'req': prepare(req, kind) if prepare else req, 'planned': kind, 'slot': i})
                 for i, kind in enumerate(s['decision'].agent_types)]
 
     async def assemble(s):

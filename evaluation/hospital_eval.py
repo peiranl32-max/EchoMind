@@ -11,19 +11,24 @@ import httpx
 
 
 FIXTURE = Path(__file__).with_name("hospital_cases.json")
+HOLDOUT = Path(__file__).with_name("hospital_holdout_cases.json")
 MAX_MODEL_CALLS = 24
 MAX_MODEL_CALLS_PER_CHAT = 2
 TRACE_FIELDS = {
     "intent": ("intent", "status", "pattern", "embedding", "provider", "model", "model_calls", "stop_reason",
-               "embedding_score", "usage", "http_status", "error_type"),
+               "embedding_score", "usage", "http_status", "error_type", "backend",
+               "fusion_scores", "signal_weights", "model_vote", "model_confidence", "purpose", "agent",
+               "duration_ms"),
     "route": ("intent", "agent", "primary_agent", "supporting_agents", "actual_agents", "runtime",
-              "provider", "model_calls"),
+              "provider", "model_calls", "orchestration_backend", "execution_backend", "skills"),
     "memory": ("backend", "changed_fields"),
     "working_memory": ("backend", "status", "prior_turns"),
-    "history_memory": ("backend", "status", "summary_used", "summary_count", "preference_fields"),
-    "retrieve": ("agent", "role", "backend", "status", "source_ids"),
+    "history_memory": ("backend", "status", "summary_used", "summary_count", "preference_fields", "recall"),
+    "retrieve": ("agent", "role", "backend", "store", "status", "source_ids", "query_count", "reranked",
+                 "model_reranked"),
     "tool": ("agent", "name", "success", "latency_ms"),
-    "model": ("provider", "model", "status", "model_calls", "stop_reason", "usage", "http_status", "error_type"),
+    "model": ("provider", "model", "status", "model_calls", "stop_reason", "usage", "http_status", "error_type",
+              "backend", "purpose", "agent", "duration_ms"),
     "compose": ("primary_agent", "supporting_agents", "status", "source_ids", "provider",
                 "model_calls", "response_complete", "intent_count"),
     "composer": ("primary_agent", "supporting_agents", "status", "source_ids", "provider",
@@ -43,8 +48,8 @@ OPS = {
 }
 
 
-def read_cases():
-    encoded = FIXTURE.read_bytes()
+def read_cases(fixture_path=FIXTURE):
+    encoded = fixture_path.read_bytes()
     fixture = json.loads(encoded)
     cases = fixture["cases"]
     steps = [step for case in cases for step in case["steps"]]
@@ -55,6 +60,14 @@ def read_cases():
     if len({case["id"] for case in cases}) != len(cases):
         raise ValueError("Duplicate case identifiers.")
     return cases, hashlib.sha256(encoded).hexdigest(), chats
+
+
+def read_suite(suite):
+    if suite == "fixed":
+        return read_cases()
+    if suite == "holdout":
+        return read_cases(HOLDOUT)
+    raise ValueError("Unknown hospital evaluation suite.")
 
 
 def step_budget(step):
@@ -116,7 +129,7 @@ def evidence(reply, trace):
         "summary_count": len(reply.get("summaries", []) or []),
         "response_complete": reply.get("response_complete", protocol.get("response_complete")),
         "truncated": reply.get("truncated", protocol.get("truncated", False)),
-        "degraded": reply.get("degraded"),
+        "degraded": reply.get("degraded", reply.get("fallback_used")),
         "trace": trace,
     }
 
@@ -132,7 +145,9 @@ def checks(expected, actual, live):
         "same_booking": lambda _: actual.get("same_booking") is True,
         "contains_any": lambda terms: any(term in message for term in terms),
         "contains_all": lambda terms: all(term in message for term in terms),
+        "contains_none": lambda terms: not any(term in message for term in terms),
         "guides": lambda ids: set(ids) <= guides,
+        "exact_guides": lambda ids: set(ids) == guides,
         "has_slots": lambda _: actual["slot_count"] > 0 and actual["open_slot_count"] > 0,
         "slot_times": lambda value: actual["slot_times"] == value,
         "open_slot_count": lambda value: actual["open_slot_count"] == value,
@@ -157,6 +172,9 @@ def checks(expected, actual, live):
         "summary_used": lambda _: any(
             item["stage"] == "history_memory" and item.get("summary_used") is True for item in trace
         ),
+        "recall": lambda value: any(
+            item["stage"] == "history_memory" and item.get("recall") == value for item in trace
+        ),
     }
     failed = [name for name, verify in rules.items() if name in expected and not verify(expected[name])]
     if expected["op"] == "chat":
@@ -166,6 +184,7 @@ def checks(expected, actual, live):
             failed.append("response_complete")
     if live and expected.get("live_ok") and not any(
         item["stage"] == "model" and item.get("provider") == "deepseek"
+        and item.get("purpose") != "retrieve"
         and item.get("status") == "ok" and item.get("stop_reason") == "end_turn"
         for item in trace
     ):
@@ -177,6 +196,25 @@ def checks(expected, actual, live):
     ):
         failed.append("live_intent_success")
     return failed
+
+
+STACK = {"orchestrator": "langgraph", "agent_executor": "langchain", "knowledge": "mcp-stdio", "skills": "dynamic"}
+
+
+def integration_failures(trace):
+    """Require actual graph dispatch, role execution, guide retrieval and Skill selection on a mixed turn."""
+    route = next((item for item in trace if item["stage"] == "route"), {})
+    tools = [item for item in trace if item["stage"] == "retrieve"]
+    validations = {
+        "langgraph_execution": route.get("orchestration_backend") == "langgraph",
+        "langchain_execution": route.get("execution_backend") == "langchain",
+        "dynamic_skill_selection": bool(route.get("skills")),
+        "mcp_retrieval": len(tools) >= 2 and all(
+            item.get("backend") == "mcp-stdio" and item.get("status") == "matched" and item.get("source_ids")
+            for item in tools
+        ),
+    }
+    return [name for name, passed in validations.items() if not passed]
 
 
 def request(client, method, path, status, data=None):
@@ -216,7 +254,7 @@ def release_owned_booking(client, session):
     return False
 
 
-def run_case(client, log, case, base_values, remaining_calls, *, live):
+def run_case(client, log, case, base_values, remaining_calls, *, live, require_stack=False):
     case_id = case["id"]
     session = request(client, "POST", "/sessions", 201)["session_id"]
     values = dict(base_values)
@@ -260,6 +298,26 @@ def run_case(client, log, case, base_values, remaining_calls, *, live):
             if "contains_all" in expected:
                 resolved["contains_all"] = [values.get(term, term) for term in expected["contains_all"]]
             errors = checks(resolved, actual, live)
+            if require_stack and case_id == "H06" and op == "chat":
+                errors.extend(integration_failures(trace))
+            if require_stack and case_id == "H20" and not any(
+                item["stage"] == "retrieve" and item.get("backend") == "mcp-stdio"
+                and item.get("status") == "matched" and item.get("query_count") == 2 and item.get("reranked") is True
+                for item in trace
+            ):
+                errors.append("mcp_rewrite_rerank")
+            if require_stack and live and case_id == "H20":
+                if not any(item["stage"] == "retrieve" and item.get("backend") == "mcp-stdio"
+                           and item.get("status") == "matched" and item.get("model_reranked") is True for item in trace):
+                    errors.append("model_assisted_mcp_rerank")
+                if not any(item["stage"] == "model" and item.get("purpose") == "retrieve" and item.get("model_calls")
+                           and item.get("status") == "ok" and item.get("stop_reason") == "end_turn" for item in trace):
+                    errors.append("model_retrieval_plan")
+            if require_stack and live and any(
+                item["stage"] in {"intent", "model"} and item.get("model_calls")
+                and item.get("backend") != "langchain" for item in trace
+            ):
+                errors.append("langchain_provider_execution")
             log("result", case=case_id, step=step_index, op=op, status=status, evidence=actual,
                 sdk_attempts=observed_calls, failed_checks=errors)
             case_failed = case_failed or bool(errors)
@@ -299,17 +357,24 @@ def run_case(client, log, case, base_values, remaining_calls, *, live):
     return case_failed, calls, stop_reason
 
 
-def run(client, output, *, live):
-    cases, digest, chats = read_cases()
+def run(client, output, *, live, require_stack=False, suite="fixed", revision=None):
+    cases, digest, chats = read_suite(suite)
     health = request(client, "GET", "/health", 200)
     if health.get("simulation") is not True or health.get("mode") != "integrated":
         raise ValueError("Use the isolated integrated hospital demo with Redis and ChromaDB.")
     provider = health.get("chat_provider", "local")
     if provider != ("deepseek" if live else "local"):
         raise ValueError("Provider does not match --live. Explicit opt-in is required for DeepSeek.")
+    stack = health.get("stack") or {}
+    if require_stack and (any(stack.get(key) != value for key, value in STACK.items())
+                          or not stack.get("mcp_protocol_version")):
+        raise ValueError("The hospital integration stack or MCP handshake is unavailable.")
     catalog = request(client, "GET", "/catalog", 200)
     today = date.fromisoformat(catalog["today"])
-    base_values = {"$today": today.isoformat(), "$tomorrow": (today + timedelta(days=1)).isoformat()}
+    base_values = {
+        "$today": today.isoformat(), "$tomorrow": (today + timedelta(days=1)).isoformat(),
+        "$day_after": (today + timedelta(days=2)).isoformat(),
+    }
     passed, failed, calls = [], [], 0
     stop = None
     case_id = None
@@ -319,14 +384,17 @@ def run(client, output, *, live):
             handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
             handle.flush()
 
-        log("start", fixture_sha256=digest, health=health, cases=len(cases), fixture_chat_turns=chats,
+        log("start", suite=suite, revision=revision, fixture_sha256=digest, health=health,
+            require_stack=require_stack, cases=len(cases), fixture_chat_turns=chats,
             model_call_limit=MAX_MODEL_CALLS if live else 0,
             fixture_expected_max_calls=sum(step_budget(step) for case in cases for step in case["steps"]) if live else 0,
             model_calls_per_chat_limit=MAX_MODEL_CALLS_PER_CHAT if live else 0)
         try:
             for case in cases:
                 case_id = case["id"]
-                case_failed, used, reason = run_case(client, log, case, base_values, MAX_MODEL_CALLS - calls, live=live)
+                case_failed, used, reason = run_case(
+                    client, log, case, base_values, MAX_MODEL_CALLS - calls, live=live, require_stack=require_stack,
+                )
                 calls += used
                 if reason:
                     stop = {"case": case_id, "reason": reason}
@@ -351,13 +419,17 @@ def main():
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--output", required=True, type=Path, help="A new UTF-8 JSONL result path")
     parser.add_argument("--live", action="store_true", help="Explicitly permit DeepSeek calls")
+    parser.add_argument("--require-stack", action="store_true", help="Require actual hospital framework execution")
+    parser.add_argument("--suite", choices=("fixed", "holdout"), default="fixed")
+    parser.add_argument("--revision", help="Label the tested source revision for baseline comparisons")
     args = parser.parse_args()
     if args.output.exists():
         parser.error("Choose a new result path.")
     try:
         url = endpoint(args.base_url)
         with httpx.Client(base_url=url, timeout=30.0, trust_env=False, follow_redirects=False) as client:
-            summary = run(client, args.output, live=args.live)
+            summary = run(client, args.output, live=args.live, require_stack=args.require_stack,
+                          suite=args.suite, revision=args.revision)
     except (httpx.HTTPError, OSError, RuntimeError, ValueError) as error:
         parser.exit(2, f"Evaluation could not start ({type(error).__name__}).\n")
     print(json.dumps(summary, ensure_ascii=False, indent=2))

@@ -35,6 +35,7 @@ _DAYPART_WORDS = {
 _EXACT_TIME = re.compile(r"\d{1,2}[:：]\d{2}|[零〇一二两三四五六七八九十\d]{1,3}点(?:半|钟|[零〇一二两三四五六七八九十\d]{1,3}分)?")
 _TOPICS = tuple(_PHRASES)
 _EMBEDDING = HospitalGuideEmbedding()
+_SIGNAL_WEIGHTS = {"model": 0.7, "embedding": 0.2, "rule": 0.1}
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,22 @@ class HospitalChatPlan:
 
     def with_intent(self, intent, model_trace):
         return replace(self, intent=intent, trace={**self.trace, **model_trace, "intent": intent})
+
+    def with_model_vote(self, selected, confidence, model_trace):
+        scores = {
+            candidate: (
+                _SIGNAL_WEIGHTS["model"] * confidence * (candidate == selected)
+                + _SIGNAL_WEIGHTS["embedding"] * self.trace["candidate_embedding_scores"][candidate]
+                + _SIGNAL_WEIGHTS["rule"] * (candidate == self.trace["candidate_rule"])
+            )
+            for candidate in self.model_candidates
+        }
+        winner = max(self.model_candidates, key=scores.__getitem__)
+        return self.with_intent(winner, {
+            **model_trace, "model_vote": selected, "model_confidence": confidence,
+            "fusion_scores": {name: round(score, 4) for name, score in scores.items()},
+            "signal_weights": dict(_SIGNAL_WEIGHTS),
+        })
 
 
 def _embedding_vote(text):
@@ -145,9 +162,13 @@ def interpret_hospital_chat(question, context, *, catalog, history=None, today=N
     def plan(intent, *, patch=None, lookup=False, clarification=None, supporting=(), candidates=(),
              daypart=None, pending=False):
         status = "clarification" if clarification else trace["status"]
+        signals = {}
+        if candidates:
+            signals = {"candidate_rule": topics[0] if topics else local_pattern,
+                       "candidate_embedding_scores": {name: value for name, value in ranked if name in candidates}}
         return HospitalChatPlan(
             intent=intent, patch=patch or {}, lookup=lookup, clarification=clarification, supporting_intents=supporting,
-            trace={**trace, "intent": intent, "status": status}, model_candidates=candidates,
+            trace={**trace, **signals, "intent": intent, "status": status}, model_candidates=candidates,
             daypart=daypart, pending_time=pending,
         )
 

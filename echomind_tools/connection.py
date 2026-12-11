@@ -13,20 +13,26 @@ def backend_name():
     return name
 
 
-def server_parameters():
+def server_parameters(*, chroma_host=None, chroma_port=None, hospital_guides=False):
     try:
         from mcp import StdioServerParameters
     except ImportError as exc:
         raise RuntimeError('Standard MCP requires requirements-mcp.txt') from exc
     # Do not inherit API keys, user history or arbitrary command configuration.
     env = {key: os.environ[key] for key in ('CHROMA_HOST', 'CHROMA_PORT') if key in os.environ}
+    if chroma_host is not None:
+        env['CHROMA_HOST'] = chroma_host
+    if chroma_port is not None:
+        env['CHROMA_PORT'] = str(chroma_port)
     if not env.get('CHROMA_HOST', '').strip():
         raise ValueError('CHROMA_HOST is required for mcp-stdio; no local fallback')
     env['PYTHONDONTWRITEBYTECODE'] = '1'
     # The same project/runtime roots, not the parent's entire environment.
     env['PYTHONPATH'] = os.pathsep.join(str(Path(p).resolve()) for p in sys.path if p)
-    return StdioServerParameters(command=sys.executable,
-        args=['-B', '-m', 'echomind_tools.stdio_server'],
+    args = ['-B', '-m', 'echomind_tools.stdio_server']
+    if hospital_guides:
+        args.append('--hospital-guides')
+    return StdioServerParameters(command=sys.executable, args=args,
         cwd=str(Path(__file__).resolve().parent.parent), env=env)
 
 

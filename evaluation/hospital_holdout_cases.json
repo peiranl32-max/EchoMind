@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "cases": [
+    {"id": "P01", "title": "口语退号指南", "steps": [
+      {"op": "chat", "message": "这张预约单我用不上了，退号的入口在哪儿？", "exact_guides": ["cancel"], "contains_all": ["取消预约"], "appointment": "none"}
+    ]},
+    {"id": "P02", "title": "改期的失败边界", "steps": [
+      {"op": "chat", "message": "如果改约的时候新时段没位置，我原先约的那一格会怎样？", "exact_guides": ["reschedule"], "contains_any": ["原预约继续有效", "保留原预约", "原预约仍有效"], "appointment": "none"}
+    ]},
+    {"id": "P03", "title": "口语初诊手续", "steps": [
+      {"op": "chat", "message": "头一回过去就诊，报到得拿些什么？", "exact_guides": ["visit"], "contains_all": ["预约确认单"], "appointment": "none"}
+    ]},
+    {"id": "P04", "title": "跨日和时段限制", "steps": [
+      {"op": "search", "data": {"campus": "west", "department": "dental", "date": "$today"}, "has_slots": true, "zero_model": true},
+      {"op": "chat", "message": "还是这个科，明天下午有空位吗？", "context": {"campus": "west", "department": "dental", "date": "$tomorrow"}, "requested_daypart": "afternoon", "slot_times": ["14:00"], "has_slots": true, "appointment": "none", "zero_model": true}
+    ]},
+    {"id": "P05", "title": "精确时点保守澄清", "steps": [
+      {"op": "search", "data": {"campus": "west", "department": "dental", "date": "$today"}, "has_slots": true, "zero_model": true},
+      {"op": "chat", "message": "九点整还有位吗？", "context": {"campus": "west", "department": "dental", "date": "$today"}, "contains_all": ["请选一个时段", "上午、下午或晚上"], "no_slot": true, "appointment": "none", "zero_model": true}
+    ]},
+    {"id": "P06", "title": "未给条件时拒绝猜测", "steps": [
+      {"op": "chat", "message": "后天还有号吗？", "context": {"campus": null, "department": null, "date": "$day_after"}, "contains_all": ["院区", "科室"], "no_slot": true, "appointment": "none", "zero_model": true}
+    ]},
+    {"id": "P07", "title": "预约保留与指南并行", "steps": [
+      {"op": "search", "data": {"campus": "west", "department": "general", "date": "$today"}, "has_slots": true, "zero_model": true},
+      {"op": "select", "data": {"slot_id": "$open_slot"}, "appointment": "none", "zero_model": true},
+      {"op": "confirm", "data": {"slot_id": "$open_slot"}, "appointment": "confirmed", "zero_model": true},
+      {"op": "chat", "message": "查查明天的号源，同时跟我说一下退号的办法。", "context": {"campus": "west", "department": "general", "date": "$tomorrow"}, "has_slots": true, "guides": ["cancel"], "appointment": "confirmed", "same_booking": true, "composer": true, "zero_model": true},
+      {"op": "cancel", "data": {"booking_id": "$booking_id"}, "appointment": "cancelled", "zero_model": true}
+    ]},
+    {"id": "P08", "title": "跨院区历史限定", "steps": [
+      {"op": "search", "data": {"campus": "west", "department": "dental", "date": "$today"}, "has_slots": true, "zero_model": true},
+      {"op": "search", "data": {"campus": "east", "department": "dental", "date": "$tomorrow"}, "has_slots": true, "zero_model": true},
+      {"op": "chat", "message": "之前查西院口腔科是哪天？", "context": {"campus": "east", "department": "dental", "date": "$tomorrow"}, "contains_all": ["西院区", "口腔科", "$today"], "contains_none": ["东院区"], "recall": "filtered", "summary_used": true, "zero_model": true}
+    ]}
+  ]
+}

@@ -5,6 +5,7 @@ import inspect
 import json
 from collections import deque
 from dataclasses import dataclass, field, replace
+from time import monotonic
 from types import SimpleNamespace
 
 from anthropic import APIError
@@ -16,9 +17,10 @@ from agents.reply_sections import PROTOCOL, materials, render_reply
 from agents.tools import make_tool
 from core.intent_recognizer import IntentCategory, UrgencyLevel
 from core.llm_utils import extract_text_content
+from core.role_executor import role_runner
 from workflows.hospital_booking import CAMPUSES, DEPARTMENTS
 from workflows.hospital_language import interpret_hospital_chat, outside_hospital_scope, public_intent_terms
-from workflows.hospital_navigation import get_guide, retrieve_guidance
+from workflows.hospital_navigation import MCPGuideResult, get_guide, guide_rewrite_candidates, retrieve_guidance
 
 
 _ROLES = {
@@ -48,7 +50,13 @@ _GUIDANCE_PROMPT = (
 )
 _INTENT_PROMPT = (
     '你是模拟预约意图仲裁器。依据候选任务、公开触发词和本地分数选一个最可能的任务，只输出 '
-    '{"intent":"候选任务"}。这里不修改查询条件、预约状态，也不做分诊。'
+    '{"intent":"候选任务","confidence":0.9}。confidence 是 0 到 1 的置信度。'
+    '对已经确认的预约换时段优先选择 reschedule。这里不修改查询条件、预约状态，也不做分诊。'
+)
+_RETRIEVAL_PROMPT = (
+    '你是示例医院的只读指南检索器。把给出的公开触发词映射到 guide_candidates 的指南编号，按相关度排序。'
+    '第一个编号会作为标准查询改写，其余编号只用于重排。只输出 {"guide_order":["编号"]}，'
+    '至少一个、最多三个编号，使用给出的编号，不能添加查询文本。'
 )
 
 
@@ -59,14 +67,41 @@ class _HospitalRequest(Request):
     trusted_message: str | None = None
     citations: list[dict] = field(default_factory=list)
     retrieval_status: str = "not_run"
+    retrieval_query_count: int | None = None
+    retrieval_reranked: bool = False
+    retrieval_model_reranked: bool = False
+    retrieval_model_order: tuple[str, ...] = ()
     supporting_intents: tuple[str, ...] = ()
     branches: dict = field(default_factory=dict)
+    skill_prompt: str = ""
+    skills: tuple[str, ...] = ()
+    executor: str | None = None
 
 
 class _HospitalAgent(BaseAgent):
     system_prompt = "只处理模拟医院的行政预约指南。号源和预约状态以预约服务为准。"
 
+    def __init__(self, *args, integrated=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._runner = role_runner() if integrated else None
+
+    async def _call_llm(self, req):
+        if self._runner is not None:
+            req.executor = "langchain"
+            return await self._runner(self, req)
+        req.executor = "native"
+        return await super()._call_llm(req)
+
     def _build_system_prompt(self, req):
+        if self._skill_manager is not None:
+            safe_terms = " ".join(public_intent_terms(req.question))
+            req.skill_prompt = self._skill_manager.prompt_for(
+                f"{req.message} {safe_terms}", f"hospital_{_ROLE_NAMES[self.agent_type]}",
+            )
+            req.skills = tuple(skill.name for skill in self._skill_manager.skills
+                               if f"\n### {skill.name}\n" in req.skill_prompt)
+        if req.skill_prompt:
+            return f"{self.system_prompt}\n\n{req.skill_prompt}"
         return self.system_prompt
 
     def _build_role_packet(self, req):
@@ -78,9 +113,13 @@ class _HospitalAgent(BaseAgent):
 
 
 class _HospitalOrchestrator(AgentOrchestrator):
-    def __init__(self, agents):
+    def __init__(self, agents, *, integrated):
         # The shared run/dispatch path uses the domain pool without constructing the retail SDK or routing journal.
         self._routing_journal = self._graph_runner = None
+        if integrated:
+            from agents.graph_orchestrator import run_graph
+
+            self._graph_runner = run_graph
         self._recent_tool_traces = deque(maxlen=200)
         self._pool = {agent.agent_type: [agent] for agent in agents}
         self._composer = _GuideComposer()
@@ -92,18 +131,24 @@ class _HospitalOrchestrator(AgentOrchestrator):
         ))
         return RoutingDecision(primary_agent=role, supporting_agents=supporting, reason="门诊预约场景路由", confidence=1.0)
 
-    async def _execute(self, req, agent_type):
+    def _prepare_branch(self, req, agent_type):
         if not req.supporting_intents:
-            return await super()._execute(req, agent_type)
+            return req
         primary = _ROLES[req.hospital_intent][0]
         intent = req.hospital_intent if agent_type == primary else next(
             intent for intent in req.supporting_intents if _ROLES[intent][0] == agent_type
         )
         # Each parallel Agent owns its input and evidence container.
         branch = replace(req, hospital_intent=intent, message=_ROLES[intent][3], citations=[],
-                         retrieval_status="not_run", supporting_intents=(), branches={})
+                         retrieval_status="not_run", retrieval_query_count=None, retrieval_reranked=False,
+                         retrieval_model_reranked=False, retrieval_model_order=(),
+                         supporting_intents=(), branches={}, skill_prompt="", skills=(),
+                         executor=None)
         req.branches[agent_type] = branch
-        return await super()._execute(branch, agent_type)
+        return branch
+
+    async def _execute(self, req, agent_type):
+        return await super()._execute(self._prepare_branch(req, agent_type), agent_type)
 
 
 class _GuideComposer:
@@ -132,13 +177,15 @@ class _GuideTransport:
 
     async def create(self, *, messages, **_):
         last = messages[-1]["content"]
-        if isinstance(last, str):
+        blocks = last if isinstance(last, list) else []
+        outcome_block = next((block for block in blocks if block["type"] == "tool_result"), None)
+        if outcome_block is None:
             return SimpleNamespace(
                 stop_reason="tool_use",
                 content=[{"type": "tool_use", "id": "hospital_guide", "name": _TOOL, "input": {}}],
             )
 
-        outcome = json.loads(next(block["content"] for block in last if block["type"] == "tool_result"))
+        outcome = json.loads(outcome_block["content"])
         docs = outcome.get("results", [])
         # The retrieved documents and precomputed business text are the only sources of user-facing prose.
         references = materials({"policy_evidence": docs})["catalog"]
@@ -155,11 +202,20 @@ class _GuideTransport:
 
 class HospitalAgents:
     def __init__(self, retrieve=None, *, retrieval_backend="lexical", deepseek_client=None,
-                 deepseek_model="deepseek-flash"):
+                 deepseek_model="deepseek-flash", integrated=False, skill_manager=None):
+        self.integrated = integrated
         self._retrieve = retrieve if retrieve is not None else retrieve_guidance
         self._retrieval_backend = retrieval_backend
         self._deepseek_client = deepseek_client
         self._deepseek_model = deepseek_model
+        self._provider_backend = "langchain" if integrated else "native"
+        self._provider_create = None
+        if integrated and deepseek_client is not None:
+            from core.langchain_backend import LangChainAgentBackend
+
+            self._provider_create = LangChainAgentBackend(deepseek_client).create
+        self.model_available = None
+        self.role_model_allowed = None
         transport = _GuideTransport()
 
         agents = {}
@@ -171,11 +227,12 @@ class HospitalAgents:
                 input_contract=("模拟预约任务", "已验证的当前流程条件"),
                 output_contract=("来源原文",), tool_scope=(_TOOL,), temperature=0, max_tokens=512,
             )
-            agent = _HospitalAgent(transport, "hospital-local", profile=profile)
+            agent = _HospitalAgent(transport, "hospital-local", profile=profile, integrated=integrated,
+                                   skill_manager=skill_manager)
             agent.agent_type = role
             agent.set_shared_tools({_TOOL: make_tool(_TOOL, "检索模拟预约指南", {}, self._retrieve_tool)})
             agents[role] = agent
-        self._orchestrator = _HospitalOrchestrator(agents.values())
+        self._orchestrator = _HospitalOrchestrator(agents.values(), integrated=integrated)
 
     @property
     def chat_provider(self):
@@ -190,23 +247,29 @@ class HospitalAgents:
         if self._deepseek_client is None or not plan.model_candidates:
             return plan
         safe_inputs = {"candidates": plan.model_candidates, "terms": public_intent_terms(question),
-                       "local_pattern": plan.intent,
-                       "local_embedding": plan.trace["embedding"],
+                       "local_pattern": plan.trace["candidate_rule"],
+                       "local_embedding": plan.trace["candidate_embedding_scores"],
                        "recent_topics": _safe_recent_topics((history or {}).get("summaries", []))}
-        output, trace = await self._query_deepseek(_INTENT_PROMPT, safe_inputs, max_tokens=80)
-        intent = output.get("intent") if output is not None and set(output) == {"intent"} else None
-        if intent in plan.model_candidates:
-            trace["status"] = "ok"
-        else:
-            intent = plan.intent
+        output, trace = await self._query_deepseek(_INTENT_PROMPT, safe_inputs, max_tokens=80,
+                                                   agent="intent", purpose="intent")
         trace = {**trace, "stage": "intent"}
-        return plan.with_intent(intent, trace)
+        if output is not None and set(output) in ({"intent"}, {"intent", "confidence"}):
+            intent, confidence = output.get("intent"), output.get("confidence", 1.0)
+            if intent in plan.model_candidates and type(confidence) in {float, int} and 0 <= confidence <= 1:
+                return plan.with_model_vote(intent, confidence, {**trace, "status": "ok"})
+        return plan.with_intent(plan.intent, trace)
 
     async def _retrieve_tool(self, req, _args):
         try:
-            raw = await asyncio.to_thread(self._retrieve, req.question, req.hospital_intent)
+            options = {"model_order": req.retrieval_model_order} if req.retrieval_model_order else {}
+            raw = await asyncio.to_thread(self._retrieve, req.question, req.hospital_intent, **options)
             if inspect.isawaitable(raw):
                 raw = await raw
+            if isinstance(raw, MCPGuideResult):
+                req.retrieval_query_count = raw.query_count
+                req.retrieval_reranked = raw.reranked
+                req.retrieval_model_reranked = raw.model_reranked
+                raw = raw.citations
             docs = [get_guide(item["id"]) for item in raw]
             docs = [doc for doc in docs if doc is not None]
             canonical = {doc["id"]: doc for doc in docs}
@@ -222,14 +285,23 @@ class HospitalAgents:
             "results": [{**doc, "content": doc["text"]} for doc in req.citations],
         }
 
-    async def run(self, intent, *, question="", context=None, message=None, history=None, supporting_intents=()):
-        _, _, role, task = _ROLES[intent]
+    async def run(self, intent, *, question="", context=None, message=None, history=None, supporting_intents=(),
+                  allow_retrieval_model=True):
+        _, public_role, role, task = _ROLES[intent]
         support = tuple(x for x in supporting_intents if x in _ROLES and _ROLES[x][0] != _ROLES[intent][0])
+        guide_only = self._deepseek_client is not None and message is None and not outside_hospital_scope(question)
+        terms = public_intent_terms(question) if guide_only else []
+        model_order, retrieval_model = (), None
+        if terms and allow_retrieval_model and not support and self._retrieval_backend == "mcp-stdio":
+            candidates = guide_rewrite_candidates(question, intent)
+            if candidates:
+                model_order, retrieval_model = await self._plan_retrieval(candidates, terms, public_role)
         req = _HospitalRequest(
             message=task, user_id="hospital-demo", conv_id="hospital-demo",
             context=json.dumps(context, ensure_ascii=False) if context else "", history=history,
             intent=IntentCategory.QUERY, intent_group="hospital", urgency=UrgencyLevel.LOW,
             hospital_intent=intent, question=question, trusted_message=message, supporting_intents=support,
+            retrieval_model_order=model_order,
         )
         result = await self._orchestrator.run(req)
         agent_name = _ROLE_NAMES[result.agent_type]
@@ -244,9 +316,16 @@ class HospitalAgents:
              "supporting_agents": [_ROLE_NAMES[agent] for agent in result.supporting_agents],
              "actual_agents": [_ROLE_NAMES[agent] for agent in result.agent_types],
              "runtime": "echomind_agent_orchestrator", "provider": "local_deterministic",
+             "orchestration_backend": "langgraph" if self._orchestrator._graph_runner is not None else "native",
+             "execution_backend": next((branch.executor for branch in branches if branch.executor is not None), None),
+             "skills": list(dict.fromkeys(skill for branch in branches for skill in branch.skills)),
              "model_calls": 0, "request_id": result.request_id},
+            *([retrieval_model] if retrieval_model is not None else []),
             *({"stage": "retrieve", "backend": self._retrieval_backend, "status": branch.retrieval_status,
                "intent": branch.hospital_intent, "agent": _ROLE_NAMES[_ROLES[branch.hospital_intent][0]],
+               **({"query_count": branch.retrieval_query_count, "reranked": branch.retrieval_reranked,
+                   "model_reranked": branch.retrieval_model_reranked}
+                  if branch.retrieval_query_count is not None else {}),
                "source_ids": [doc["id"] for doc in branch.citations]} for branch in branches),
             *({"stage": "tool", "agent": _ROLE_NAMES[AgentType(tool["agent_type"])], "name": tool["tool_name"],
                "success": tool["success"] and tool["result_success"] is not False,
@@ -260,15 +339,15 @@ class HospitalAgents:
                           "supporting_agents": trace[0]["supporting_agents"],
                           "response_complete": result.response_complete, "source_ids": list(docs),
                           "intent_count": len(branches), "model_calls": 0})
-        if (self._deepseek_client is not None and result.response_complete and message is None and question and citations
-                and not outside_hospital_scope(question) and all(doc["id"] != "scope" for doc in citations)):
-            terms = public_intent_terms(question)
-            if terms:
-                answer, citations, model_trace = await self._deepseek_guidance(
-                    role, intent, terms, context or {}, answer, citations,
-                    required_sources, _safe_recent_topics(history),
-                )
-                trace.append(model_trace)
+        if (terms and result.response_complete and citations and all(doc["id"] != "scope" for doc in citations)
+                and (retrieval_model is None or retrieval_model["status"] == "ok")):
+            answer, citations, model_trace = await self._deepseek_guidance(
+                role, intent, terms, context or {}, answer, citations,
+                required_sources, _safe_recent_topics(history),
+                "\n\n".join(dict.fromkeys(branch.skill_prompt for branch in branches if branch.skill_prompt)),
+                public_role,
+            )
+            trace.append(model_trace)
         return {
             "agent": agent_name,
             "message": answer,
@@ -276,8 +355,20 @@ class HospitalAgents:
             "trace": trace,
         }
 
+    async def _plan_retrieval(self, candidates, terms, role):
+        output, trace = await self._query_deepseek(
+            _RETRIEVAL_PROMPT, {"guide_candidates": candidates, "matched_terms": terms},
+            max_tokens=80, agent=role, purpose="retrieve",
+        )
+        order = output.get("guide_order") if output is not None and set(output) == {"guide_order"} else None
+        if (isinstance(order, list) and 1 <= len(order) <= 3
+                and all(isinstance(item, str) and item in candidates for item in order)
+                and len(set(order)) == len(order)):
+            return tuple(order), {**trace, "status": "ok"}
+        return (), trace
+
     async def _deepseek_guidance(self, role, intent, terms, context, fallback, citations,
-                                 required_sources, prior_topics):
+                                 required_sources, prior_topics, skill_prompt, public_role):
         source = materials({"policy_evidence": [{**doc, "content": doc["text"]} for doc in citations]})
         catalog = source["catalog"]
         openings = ({_GUIDANCE_LEADS[key] for key in required_sources if key in _GUIDANCE_LEADS}
@@ -296,7 +387,9 @@ class HospitalAgents:
             "source_references": {key: item["quote"] for key, item in catalog.items()},
             "reference_source_ids": {key: item["source_id"] for key, item in catalog.items()},
         }
-        output, trace = await self._query_deepseek(_GUIDANCE_PROMPT, input_data, max_tokens=256)
+        prompt = f"{_GUIDANCE_PROMPT}\n\n{skill_prompt}" if skill_prompt else _GUIDANCE_PROMPT
+        output, trace = await self._query_deepseek(prompt, input_data, max_tokens=256,
+                                                   agent=public_role, purpose="answer")
         if (not isinstance(output, dict) or set(output) != {"format", "summary", "policy_refs"}
                 or not isinstance(opening := output["summary"], str) or opening and opening not in openings
                 or not isinstance(refs := output["policy_refs"], list) or not refs
@@ -313,11 +406,19 @@ class HospitalAgents:
         sources = {doc["id"]: doc for doc in citations}
         return answer, [sources[key] for key in selected], trace
 
-    async def _query_deepseek(self, prompt, data, *, max_tokens):
+    async def _query_deepseek(self, prompt, data, *, max_tokens, agent, purpose):
         trace = {"stage": "model", "provider": "deepseek", "model": self._deepseek_model,
+                 "backend": self._provider_backend, "agent": agent, "purpose": purpose,
                  "status": "unavailable", "model_calls": 1, "stop_reason": None}
+        if self.model_available is not None and not self.model_available() or (
+            self.role_model_allowed is not None and not self.role_model_allowed(agent)
+        ):
+            trace.update(status="monitor_fallback", model_calls=0, duration_ms=0.0)
+            return None, trace
+        started = monotonic()
         try:
-            response = await self._deepseek_client.messages.create(
+            create = self._provider_create or self._deepseek_client.messages.create
+            response = await create(
                 model=self._deepseek_model, max_tokens=max_tokens, temperature=0,
                 system=prompt, extra_body={"thinking": {"type": "disabled"}},
                 messages=[{"role": "user", "content": json.dumps(data, ensure_ascii=False)}],
@@ -327,12 +428,15 @@ class HospitalAgents:
             if isinstance(status_code := getattr(exc, "status_code", None), int):
                 trace["http_status"] = status_code
             return None, trace
+        finally:
+            trace["duration_ms"] = round((monotonic() - started) * 1000, 2)
 
         trace["stop_reason"] = stop_reason = getattr(response, "stop_reason", None)
         usage = getattr(response, "usage", None)
         if usage is not None:
+            provider_tokens = usage.get if isinstance(usage, dict) else lambda name: getattr(usage, name, None)
             trace["usage"] = {name: count for name in ("input_tokens", "output_tokens")
-                              if isinstance(count := getattr(usage, name, None), int)}
+                              if isinstance(count := provider_tokens(name), int)}
         if stop_reason != "end_turn":
             trace["status"] = "truncated" if stop_reason == "max_tokens" else "invalid_response"
             return None, trace

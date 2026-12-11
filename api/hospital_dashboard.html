@@ -162,8 +162,13 @@
           <p id="saved-preferences" class="muted"></p>
           <ol id="saved-summaries"></ol>
           <button type="button" id="save-preferences" class="secondary">保存当前院区和科室</button>
-          <button type="button" id="clear-memory" class="secondary">清除历史与常用条件</button>
+          <button type="button" id="clear-memory" class="secondary">清除本次会话记忆</button>
           <p id="memory-feedback" role="status" class="muted"></p>
+          <p class="muted">可选保存此浏览器的模拟查号条件，供新会话回查。最多保留 32 条，最后一次查号后保留 30 天。</p>
+          <p id="browser-memory-summary" class="muted"></p>
+          <button type="button" id="enable-browser-memory" class="secondary">启用跨会话记忆</button>
+          <button type="button" id="clear-browser-memory" class="secondary" hidden>清除并关闭跨会话记忆</button>
+          <p id="browser-memory-feedback" role="status" class="muted"></p>
         </details>
         <form id="chat" class="follow-up">
           <label>变更条件或查询规则<input name="message" required maxlength="200" placeholder="例如 日期不变，改去西院" disabled></label>
@@ -193,6 +198,7 @@
   const status = document.querySelector("#status");
   const key = "echomind-hospital-session";
   const rescheduleKey = key + ":reschedule";
+  const browserMemoryStorage = key + ":browser-memory";
   const deviceBookingPrefix = key + ":confirmed:";
   const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
   const labels = { campus: new Map(), department: new Map(), date: new Map() };
@@ -371,12 +377,26 @@
     status.classList.toggle("error", failed);
   }
 
-  async function request(path, method = "GET", body) {
+  function browserMemoryKey() {
+    try {
+      const stored = localStorage.getItem(browserMemoryStorage);
+      return stored && /^[0-9a-f]{64}$/.test(stored) ? stored : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function request(path, method = "GET", body, profileKey = null) {
     const options = { method };
+    const token = profileKey || (/^\/sessions\/[^/]+\/(memory|search|chat)$/.test(path) && method !== "DELETE"
+      ? browserMemoryKey() : null);
+    const headers = {};
+    if (token) headers["X-EchoMind-Memory-Key"] = token;
     if (body !== undefined) {
-      options.headers = { "Content-Type": "application/json" };
+      headers["Content-Type"] = "application/json";
       options.body = JSON.stringify(body);
     }
+    options.headers = headers;
     const response = await fetch(path, options);
     if (response.status === 204) return null;
     const data = await response.json();
@@ -411,6 +431,7 @@
     byId("cancel").disabled = disabled || !activeBooking();
     byId("save-preferences").disabled = disabled || !(state?.context.campus && state?.context.department);
     byId("clear-memory").disabled = disabled;
+    for (const name of ["enable-browser-memory", "clear-browser-memory"]) byId(name).disabled = disabled;
     for (const button of document.querySelectorAll("#saved-appointments button")) button.disabled = disabled;
   }
 
@@ -521,23 +542,30 @@
     byId("trace-list").replaceChildren(...trace.map(item => {
       const stage = {
         route: () => "角色路由 · " + (agents[item.agent] || item.agent) +
-          (item.supporting_agents?.length ? " · 协作 " + item.supporting_agents.map(role => agents[role] || role).join("、") : ""),
+          (item.supporting_agents?.length ? " · 协作 " + item.supporting_agents.map(role => agents[role] || role).join("、") : "") +
+          (item.orchestration_backend === "langgraph" ? " · LangGraph / LangChain" : "") +
+          (item.skills?.length ? " · 已匹配 " + item.skills.length + " 项 Skill" : ""),
         intent: () => "意图识别 · " + (intents[item.intent] || item.intent) +
           (item.model_calls ? " · DeepSeek " + (item.stop_reason === "max_tokens" ? "输出截断" : item.status) : "") +
           (item.stop_reason ? " · " + item.stop_reason : ""),
         memory: () => "会话记忆 · " + (item.changed_fields.map(field => fields[field] || field).join("、") || "沿用已确认条件"),
-        retrieve: () => "指南检索 · " + (item.backend === "chromadb" ? "ChromaDB · " : "") + (item.source_ids.join("、") || "无引用"),
+        retrieve: () => "指南检索 · " + (item.backend === "mcp-stdio" ? "MCP / ChromaDB · " :
+          item.backend === "chromadb" ? "ChromaDB · " : "") + (item.source_ids.join("、") || "无引用") +
+          (item.reranked ? " · 已重排" : ""),
         tool: () => "工具调用 · " + (tools[item.name] || item.name),
         model: () => "DeepSeek · " + item.model + " · " +
-          (item.status === "ok" ? "指南答复已校验" : "已使用本地指南（" +
-            ({unavailable: "接口不可用", invalid_response: "引用校验失败", truncated: "输出截断"}[item.status] || item.status) + "）") +
+          (item.status === "ok" ? (item.purpose === "retrieve" ? "检索改写已校验" : "指南答复已校验") : "已使用本地指南（" +
+            ({unavailable: "接口不可用", invalid_response: "引用校验失败", truncated: "输出截断",
+              monitor_fallback: "监控降级"}[item.status] || item.status) + "）") +
           (item.stop_reason ? " · " + item.stop_reason : "") +
           (item.usage ? " · " + (item.usage.input_tokens ?? "—") + " / " +
             (item.usage.output_tokens ?? "—") + " tokens" : ""),
         composer: () => "多角色答复合成 · " + (item.status === "ok" ? "已完成" : "部分完成"),
         protocol: () => "输出校验 · " + item.status,
         working_memory: () => "Redis 工作记忆 · " + (item.status === "ok" ? "读取 " + item.prior_turns + " 轮历史" : item.status === "disabled" ? "未启用" : "暂不可用"),
-        history_memory: () => "历史摘要 · " + (item.status === "ok" ? (item.summary_used ? "已载入" : "暂无记录") : item.status === "disabled" ? "未启用" : "暂不可用")
+        history_memory: () => "历史摘要 · " + (item.status === "ok" ?
+          (item.summary_used ? (item.recall === "semantic" ? "已按相关度召回" : "已载入") : "暂无匹配记录") :
+          item.status === "disabled" ? "未启用" : "暂不可用")
       };
       return el("li", stage[item.stage] ? stage[item.stage]() : item.stage);
     }));
@@ -545,8 +573,9 @@
 
   async function refreshMemory() {
     const sessionId = state.session_id;
+    const token = browserMemoryKey();
     const data = await request("/sessions/" + sessionId + "/memory");
-    if (state?.session_id !== sessionId) return;
+    if (state?.session_id !== sessionId || token !== browserMemoryKey()) return;
     byId("session-memory").hidden = data.status === "disabled";
     const saved = Object.entries(data.preferences).map(([field, value]) => fields[field] + " " + fieldLabel(field, value));
     text("saved-preferences", saved.length ? "常用条件  " + saved.join("、") : "尚未保存常用条件。");
@@ -554,6 +583,17 @@
       const parts = Object.entries(summary.context).map(([field, value]) => fieldLabel(field, value));
       return el("li", [intents[summary.intent] || summary.intent, ...parts].join(" · "));
     }));
+    const profile = data.profile;
+    if (token && data.status === "ok" && !profile?.active) {
+      localStorage.removeItem(browserMemoryStorage);
+    }
+    byId("enable-browser-memory").hidden = Boolean(profile?.active);
+    byId("clear-browser-memory").hidden = !profile?.active;
+    const favorites = Object.entries(profile?.favorites || {}).map(([field, value]) =>
+      fieldLabel(field, value) + "（" + profile.favorite_counts[field] + " 次）");
+    text("browser-memory-summary", profile?.active
+      ? "已保存 " + profile.summary_count + " 条跨会话查号记录" + (favorites.length ? "。常查：" + favorites.join("、") : "。")
+      : "跨会话记忆已关闭。");
   }
 
   async function editMemory(clear) {
@@ -569,7 +609,7 @@
         await request(endpoint + "/preferences", "PUT", {campus, department});
       }
       await refreshMemory();
-      text("memory-feedback", clear ? "历史与常用条件已清除。" : "常用条件已保存，可说「按常用条件查号」。");
+      text("memory-feedback", clear ? "本次会话的历史与常用条件已清除。" : "常用条件已保存，可说「按常用条件查号」。");
     } catch {
       text("memory-feedback", "暂时无法更新预约记忆，请稍后再试。");
     } finally {
@@ -580,6 +620,38 @@
 
   byId("save-preferences").onclick = () => editMemory(false);
   byId("clear-memory").onclick = () => editMemory(true);
+  async function editBrowserMemory(clear) {
+    if (busy || !state) return;
+    busy = true;
+    renderControls();
+    try {
+      if (clear) {
+        const token = browserMemoryKey();
+        if (token) {
+          await request("/memory/profile", "DELETE", undefined, token);
+          if (browserMemoryKey() === token) localStorage.removeItem(browserMemoryStorage);
+        }
+      } else if (!browserMemoryKey()) {
+        const bytes = crypto.getRandomValues(new Uint8Array(32));
+        const token = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+        await request("/memory/profile", "POST", undefined, token);
+        localStorage.setItem(browserMemoryStorage, token);
+      }
+      text("browser-memory-feedback", clear ? "跨会话记忆已清除并关闭。" : "跨会话记忆已启用。");
+    } catch {
+      text("browser-memory-feedback", clear
+        ? "暂时无法清除跨会话记忆，请稍后再试。" : "暂时无法启用跨会话记忆，请检查浏览器存储后重试。");
+    } finally {
+      busy = false;
+      renderControls();
+      refreshMemory().catch(() => {});
+    }
+  }
+  byId("enable-browser-memory").onclick = () => editBrowserMemory(false);
+  byId("clear-browser-memory").onclick = () => editBrowserMemory(true);
+  window.addEventListener("storage", event => {
+    if (event.key === browserMemoryStorage && state) refreshMemory().catch(() => {});
+  });
   byId("session-memory").addEventListener("toggle", () => {
     if (byId("session-memory").open && state) refreshMemory().catch(() => {});
   });

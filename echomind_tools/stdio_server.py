@@ -1,4 +1,5 @@
 """Standard MCP server. stdout is reserved exclusively for SDK JSON-RPC framing."""
+import argparse
 import asyncio
 import logging
 import os
@@ -42,16 +43,25 @@ async def serve(search_handler):
         await server.run(reader, writer, server.create_initialization_options())
 
 
-async def main():
+async def main(*, hospital_guides=False):
     # Does not load dotenv, construct an LLM client, create a collection or seed documents.
     from echomind_tools.knowledge_base import KnowledgeBase
     host = os.environ.get('CHROMA_HOST', '').strip()
     if not host:
         raise RuntimeError('CHROMA_HOST is required for the read-only MCP server')
-    kb = KnowledgeBase.connect_readonly(host, int(os.getenv('CHROMA_PORT', '8000')))
-    await serve(kb.search_handler)
+    port = int(os.getenv('CHROMA_PORT', '8000'))
+    if hospital_guides:
+        from workflows.hospital_navigation import HospitalGuideSearch
+
+        guides = HospitalGuideSearch.open(host=host, port=port, readonly=True)
+        await serve(guides.search_handler)
+    else:
+        kb = KnowledgeBase.connect_readonly(host, port)
+        await serve(kb.search_handler)
 
 
 if __name__ == '__main__':
     logging.basicConfig(level=logging.WARNING)
-    asyncio.run(main())
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--hospital-guides', action='store_true')
+    asyncio.run(main(hospital_guides=parser.parse_args().hospital_guides))

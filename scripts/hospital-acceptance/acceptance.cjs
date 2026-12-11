@@ -49,9 +49,12 @@ function assertIntegrated(report) {
   const step = stage => report.trace.find(item => item.stage === stage);
   assert.equal(step('route').runtime, 'echomind_agent_orchestrator');
   assert.equal(step('route').provider, 'local_deterministic');
+  assert.equal(step('route').orchestration_backend, 'langgraph');
+  assert.equal(step('route').execution_backend, 'langchain');
+  assert.ok(step('route').skills.length > 0);
   assert.equal(step('route').model_calls, 0);
   assert.equal(step('route').intent, 'reschedule');
-  assert.equal(step('retrieve').backend, 'chromadb');
+  assert.equal(step('retrieve').backend, 'mcp-stdio');
   assert.equal(step('retrieve').status, 'matched');
   assert.equal(step('working_memory').backend, 'redis');
   assert.equal(step('working_memory').status, 'ok');
@@ -64,6 +67,8 @@ function assertIntegrated(report) {
 function checkProvider(health) {
   assert.equal(health.simulation, true);
   assert.equal(health.mode, 'integrated');
+  assert.equal(health.stack?.knowledge, 'mcp-stdio');
+  assert.ok(health.stack?.mcp_protocol_version, 'MCP handshake required');
   const provider = health.chat_provider ?? 'local';
   assert.ok(['local', 'deepseek'].includes(provider), 'Unknown chat provider');
   const expected = process.env.ECHOMIND_HOSPITAL_EXPECT_PROVIDER;
@@ -212,6 +217,36 @@ async function main() {
     await patient.close();
     const afterCancellation = await makePage(patientContext);
     assert.equal(await afterCancellation.page.getByRole('button', { name: '恢复预约', exact: true }).count(), 0);
+
+    const enableMemory = '启用跨会话记忆';
+    const disableMemory = '清除并关闭跨会话记忆';
+    const memoryHeading = '常用条件与历史摘要';
+    const makeChat = async (panel, message) => {
+      await panel.getByRole('textbox', { name: '变更条件或查询规则' }).fill(message);
+      return click(panel, button(panel, '发送'), 'chat');
+    };
+    const savedPage = afterCancellation.page;
+    await savedPage.getByText(memoryHeading, { exact: true }).click();
+    await button(savedPage, enableMemory).click();
+    await button(savedPage, disableMemory).waitFor();
+    await savedPage.getByRole('combobox', { name: '科室' }).selectOption('dental');
+    await query(savedPage, originalDate);
+    await savedPage.close();
+    const nextVisit = await makePage(patientContext);
+    await nextVisit.page.getByText(memoryHeading, { exact: true }).click();
+    await nextVisit.page.getByText('已保存 1 条跨会话查号记录', { exact: false }).waitFor();
+    const foundHistory = await makeChat(nextVisit.page, '上次查口腔科是哪天？');
+    assert.match(foundHistory.message, /口腔科/);
+    assert.ok(foundHistory.message.includes(originalDate));
+    assert.equal(foundHistory.context.department, null);
+    assert.equal(foundHistory.appointment, null);
+    const separateVisit = await makePage();
+    const missingHistory = await makeChat(separateVisit.page, '上次查口腔科是哪天？');
+    assert.match(missingHistory.message, /还没有可回查/);
+    await button(nextVisit.page, disableMemory).click();
+    await nextVisit.page.getByText('跨会话记忆已清除并关闭。', { exact: true }).waitFor();
+    assert.match((await makeChat(nextVisit.page, '上次查口腔科是哪天？')).message, /还没有可回查/);
+    console.log('PASS: browser memory is opt-in, recovers safe search history only in its own browser, and clears on opt-out');
 
     const available = (await search(monitor, contestedDate)).slots;
     const fillers = [];

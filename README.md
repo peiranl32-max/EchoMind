@@ -27,6 +27,10 @@ docker compose --env-file deployment/compose.defaults -f deployment/compose.hosp
 
 可选启用 DeepSeek 处理候选意图判别和指南答复。[配置说明](README-hospital-demo.md#deepseek-指南答复)
 
+集成挂号演示由 LangGraph 分派角色，LangChain 执行 Agent 工具调用。指南通过标准 MCP stdio 检索 ChromaDB，挂号规则使用可热加载的 Skills。Redis 负责行政会话记忆和模拟预约事务。[运行链路和验收](README-hospital-demo.md#实现)
+
+同一浏览器可主动开启跨会话查号记忆。监控按角色反馈模型表现，出现故障时保留本地指南。评测支持独立口语样本、同版本口径对比和可选 Judge。[评测说明](evaluation/hospital_eval.md)
+
 ## 离线验证
 
 通用 `/chat` 意图评测用已保存的 Qwen2.5-1.5B-Instruct 预测离线复算。F01–F33 中，只用 LLM 命中 17/33，三路融合命中 19/33；N01–N27 中两种方案均命中 20/27。全量准确率分别为 61.67% 和 65.00%，各自的 95% Wilson 区间为 49.02%–72.91% 和 52.36%–75.83%。逐样本比较，融合改对 2 条、改错 0 条。这些数字描述当前固定集上的观察结果。[数据与复算方法](evaluation/README-intent-benchmark.md)
@@ -35,7 +39,7 @@ GitHub Actions 运行离线 Python 测试，测试容器关闭网络。挂号的
 
 [挂号固定场景评测](evaluation/hospital_eval.md) 单独验证条件提取、多轮记忆、指南依据、角色协作和预约状态。
 
-[本次发布验收摘要](evaluation/hospital_release_validation.md) 记录测试版本、两种模式的固定集结果和实际模型用量。
+[挂号版最新验收摘要](evaluation/hospital_parity_validation.md) 记录固定集、独立留出集、跨版本对照和实际模型用量。[前一版验收](evaluation/hospital_release_validation.md)
 
 ## 代码导航
 

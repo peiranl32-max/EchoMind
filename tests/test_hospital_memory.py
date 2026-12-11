@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from redis.exceptions import RedisError
 
 from api.hospital_demo import create_app
-from memory.hospital_memory import HospitalMemory
+from memory.hospital_memory import HospitalMemory, historical_search_query
 from memory.working_memory import working_key
 from workflows.hospital_agents import HospitalAgents
 from workflows.hospital_booking import HospitalBooking
@@ -17,6 +17,7 @@ class MemoryRedis:
     def __init__(self):
         self.lists = {}
         self.hashes = {}
+        self.values = {}
         self.ttls = {}
         self.failure = None
 
@@ -68,9 +69,27 @@ class MemoryRedis:
     def expire(self, key, ttl):
         self.ttls[key] = ttl
 
+    async def set(self, key, value, *, ex, nx):
+        if nx and key in self.values:
+            return False
+        self.values[key] = value
+        self.expire(key, ex)
+        return True
+
+    def exists(self, key):
+        return int(key in self.values)
+
+    def eval(self, _script, numkeys, marker, history, payload, limit, ttl):
+        assert numkeys == 2
+        if self.exists(marker):
+            self.lpush(history, payload)
+            self.ltrim(history, 0, limit - 1)
+            self.expire(marker, ttl)
+            self.expire(history, ttl)
+
     async def delete(self, *keys):
         for key in keys:
-            for storage in (self.lists, self.hashes, self.ttls):
+            for storage in (self.lists, self.hashes, self.values, self.ttls):
                 storage.pop(key, None)
 
 
@@ -139,6 +158,41 @@ def test_explicit_preferences_patch_concurrently_and_clear_only_session_memory()
     asyncio.run(exercise())
 
 
+def test_semantic_recall_promotes_an_older_administrative_record_and_keeps_the_fallback():
+    redis = MemoryRedis()
+    memory = HospitalMemory(redis)
+
+    async def exercise():
+        older = {"campus": "west", "department": "dental", "date": "2026-12-11"}
+        newer = {"campus": "east", "department": "eye", "date": "2026-12-12"}
+        for context in (older, newer):
+            await memory.record("one", intent="availability", context=context, tools=("search_slots",))
+        ranked = await memory.read("one", intent="availability", query="口腔科还有号吗？")
+        assert ranked["recall"] == "semantic"
+        assert ranked["summaries"][0]["context"] == older
+        recent = await memory.read("one", query="🦊")
+        assert recent["recall"] == "recent"
+        assert recent["summaries"][0]["context"] == newer
+        targeted = await memory.read("one", action="search_slots", query="先前查口腔科是哪天？", match_context=True)
+        assert targeted["recall"] == "filtered"
+        assert [item["context"] for item in targeted["summaries"]] == [older]
+        missing = await memory.read("one", action="search_slots", query="上次查西院的眼科是哪天？", match_context=True)
+        assert missing["recall"] == "filtered"
+        assert missing["summaries"] == []
+        conflicting = await memory.read("one", action="search_slots", query="先前查口腔科和眼科是哪天？", match_context=True)
+        assert conflicting["summaries"] == []
+        unsupported = await memory.read("one", action="search_slots", query="上次查西院心外科是哪天？", match_context=True)
+        assert unsupported["summaries"] == []
+        other = await memory.read("other", query="先前查口腔科是哪天？", match_context=True)
+        assert other["summaries"] == []
+
+    asyncio.run(exercise())
+    assert historical_search_query("先前查口腔科是哪天？")
+    assert historical_search_query("之前查过什么？")
+    assert not historical_search_query("先前查过眼科，帮我查明天的号源")
+    assert all("哪天" not in row and "🦊" not in row for record_list in redis.lists.values() for row in record_list)
+
+
 def test_old_or_malformed_redis_rows_do_not_return_unapproved_fields():
     redis = MemoryRedis()
     memory = HospitalMemory(redis)
@@ -200,3 +254,78 @@ def test_memory_api_applies_explicit_preferences_and_clears_only_one_session():
         assert client.get(first + "/memory").json() == {"status": "ok", "summaries": [], "preferences": {}}
         assert client.get(other + "/memory").json()["preferences"] == {"campus": "east", "department": "dental"}
         assert client.get(first).json()["context"] == state["context"]
+
+
+def test_browser_opt_in_shares_only_future_safe_searches_and_has_its_own_clear():
+    redis = MemoryRedis()
+    memory = HospitalMemory(redis)
+    key, other_key = "8acd" * 16, "e326" * 16
+    original = {"campus": "west", "department": "dental", "date": "2026-12-11"}
+    later = {"campus": "east", "department": "eye", "date": "2026-12-12"}
+
+    async def exercise():
+        await memory.record("first", intent="availability", context=original, tools=("search_slots",), profile_key=key)
+        assert not (await memory.read("new", profile_key=key))["profile"]["active"]
+        await memory.enable_profile(key)
+        await memory.enable_profile(other_key)
+        assert (await memory.read("new", profile_key=key))["summaries"] == []
+        for _ in range(33):
+            await memory.record("first", intent="availability", context={**original, "text": "RAW_PRIVATE"},
+                                tools=("search_slots", "RAW_PRIVATE"), profile_key=key)
+        await memory.record("new", intent="availability", context=later, tools=("search_slots",), profile_key=key)
+        await memory.record("new", intent="booking", context=later, tools=("confirm_booking",), profile_key=key)
+        assert "profile" not in await memory.read("new")
+        assert (await memory.read("newer", profile_key=other_key))["summaries"] == []
+        assert (await memory.read("newer"))["summaries"] == []
+        recovered = await memory.read("newer", query="上次查口腔科是哪天？", match_context=True, profile_key=key)
+        assert recovered["summaries"] == [{"intent": "availability", "context": original, "actions": ["search_slots"]}]
+        assert recovered["profile"] == {
+            "active": True, "favorites": {"campus": "west", "department": "dental"},
+            "favorite_counts": {"campus": 31, "department": 31}, "summary_count": 32,
+        }
+        latest = await memory.read("first", query="上次查了什么？", match_context=True, profile_key=key)
+        assert latest["summaries"][0]["context"] == later
+        assert not latest["preferences"]
+        await memory.clear_profile(key)
+        await memory.record("first", intent="availability", context=later, tools=("search_slots",), profile_key=key)
+        cleared = await memory.read("newer", profile_key=key)
+        assert not cleared["profile"]["active"] and cleared["summaries"] == []
+        assert (await memory.read("newer", profile_key=other_key))["profile"]["active"]
+        assert (await memory.read("first"))["summaries"]
+
+    asyncio.run(exercise())
+    assert all(key not in name and other_key not in name for name in [*redis.lists, *redis.values])
+    assert all("RAW_PRIVATE" not in row for records in redis.lists.values() for row in records)
+
+
+def test_browser_profile_api_isolation_and_revocation():
+    redis = MemoryRedis()
+    booking = HospitalBooking(today=date(2026, 12, 11))
+    memory = HospitalMemory(redis)
+    profile = {"X-EchoMind-Memory-Key": "8acd" * 16}
+    different = {"X-EchoMind-Memory-Key": "e326" * 16}
+    message = {"message": "上次查口腔科是哪天？"}
+    with TestClient(create_app(booking, agents=HospitalAgents(), long_memory=memory)) as client:
+        one, two = ("/sessions/" + client.post("/sessions").json()["session_id"] for _ in range(2))
+        assert client.post("/memory/profile").status_code == 400
+        invalid = {"X-EchoMind-Memory-Key": "wrong"}
+        assert client.get(two + "/memory", headers=invalid).status_code == 400
+        assert client.post("/memory/profile", headers=profile).status_code == 204
+        assert client.post("/memory/profile", headers=different).status_code == 204
+        search = client.post(one + "/search", headers=profile, json={
+            "campus": "west", "department": "dental", "date": "2026-12-11",
+        })
+        assert search.status_code == 200, search.text
+        matched = client.post(two + "/chat", headers=profile, json=message)
+        assert matched.status_code == 200, matched.text
+        assert "西院区、口腔科、2026-12-11" in matched.json()["message"]
+        assert matched.json()["context"]["department"] is None and matched.json()["appointment"] is None
+        for headers in ({}, different):
+            isolated = client.post(two + "/chat", headers=headers, json=message)
+            assert "还没有" in isolated.json()["message"]
+        assert client.delete("/memory/profile", headers=profile).status_code == 204
+        after = client.get(two + "/memory", headers=profile)
+        assert after.json()["profile"]["active"] is False
+        assert after.json()["summaries"] == []
+        assert after.headers["cache-control"] == "no-store"
+        assert profile["X-EchoMind-Memory-Key"] not in after.text

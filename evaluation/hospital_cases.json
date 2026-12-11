@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "cases": [
     {"id": "H01", "title": "退号指南", "steps": [
       {"op": "chat", "message": "怎么退号？", "guides": ["cancel"], "contains_any": ["取消预约"], "appointment": "none", "live_ok": true}
@@ -72,6 +72,24 @@
       {"op": "confirm", "data": {"slot_id": "$open_slot"}, "appointment": "confirmed", "zero_model": true},
       {"op": "chat", "message": "查一下明天的号源，顺便告诉我怎么取消预约", "context": {"campus": "west", "department": "general", "date": "$tomorrow"}, "has_slots": true, "guides": ["cancel"], "contains_all": ["取消预约"], "composer": true, "appointment": "confirmed", "same_booking": true, "zero_model": true},
       {"op": "cancel", "data": {"booking_id": "$booking_id"}, "appointment": "cancelled", "zero_model": true}
+    ]},
+    {"id": "H17", "title": "按科室找回历史查询且不修改条件", "steps": [
+      {"op": "search", "data": {"campus": "west", "department": "dental", "date": "$today"}, "has_slots": true, "zero_model": true},
+      {"op": "search", "data": {"campus": "east", "department": "eye", "date": "$tomorrow"}, "has_slots": true, "zero_model": true},
+      {"op": "chat", "message": "先前查口腔科是哪天？", "contains_all": ["西院区", "口腔科", "$today"], "contains_none": ["眼科"], "context": {"campus": "east", "department": "eye", "date": "$tomorrow"}, "recall": "filtered", "summary_used": true, "zero_model": true},
+      {"op": "chat", "message": "上次查全科医学科的就诊日期是哪天？", "contains_any": ["还没有", "没有相符"], "contains_none": ["口腔科", "眼科"], "context": {"campus": "east", "department": "eye", "date": "$tomorrow"}, "recall": "filtered", "zero_model": true},
+      {"op": "chat", "message": "上次查西院心外科是哪天？", "contains_any": ["还没有", "没有相符"], "contains_none": ["口腔科", "眼科"], "context": {"campus": "east", "department": "eye", "date": "$tomorrow"}, "recall": "filtered", "zero_model": true}
+    ]},
+    {"id": "H18", "title": "口语查号不把其他时段当夜间号源", "steps": [
+      {"op": "search", "data": {"campus": "west", "department": "dental", "date": "$tomorrow"}, "has_slots": true, "zero_model": true},
+      {"op": "chat", "message": "夜间还有位吗？", "context": {"campus": "west", "department": "dental", "date": "$tomorrow"}, "requested_daypart": "evening", "slot_times": [], "open_slot_count": 0, "exact_guides": ["availability"], "appointment": "none", "zero_model": true}
+    ]},
+    {"id": "H19", "title": "精确时间先澄清且不占号", "steps": [
+      {"op": "search", "data": {"campus": "west", "department": "dental", "date": "$tomorrow"}, "has_slots": true, "zero_model": true},
+      {"op": "chat", "message": "明天九点还有位吗？", "context": {"campus": "west", "department": "dental", "date": "$tomorrow"}, "contains_all": ["请选一个时段", "上午、下午或晚上"], "no_slot": true, "appointment": "none", "zero_model": true}
+    ]},
+    {"id": "H20", "title": "初诊指南的 MCP 查询改写及重排", "steps": [
+      {"op": "chat", "message": "第一次过去，报到要带什么？", "exact_guides": ["visit"], "contains_all": ["模拟医院", "预约确认单"], "appointment": "none"}
     ]}
   ]
 }

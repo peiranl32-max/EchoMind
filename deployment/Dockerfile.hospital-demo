@@ -1,5 +1,6 @@
 FROM python:3.12-slim
 
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1
-COPY requirements.txt /tmp/requirements.txt
-RUN pip install -r /tmp/requirements.txt numpy==1.26.4 posthog==3.7.0 && pip check
+COPY requirements*.txt /tmp/requirements/
+RUN pip install -r /tmp/requirements/requirements-agent-runtime.txt \
+      -r /tmp/requirements/requirements-mcp.txt numpy==1.26.4 posthog==3.7.0 && pip check

@@ -4,6 +4,7 @@ import hashlib
 import logging
 import math
 import re
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 
@@ -177,6 +178,62 @@ def _indexed_text(guide: Guide) -> str:
     return f"{guide.title}\n{guide.text}\n{keywords} {keywords}"
 
 
+_CANONICAL_GUIDES = {(guide.title, _indexed_text(guide)): guide_id for guide_id, guide in _GUIDES.items()}
+_INDEXED_QUERIES = frozenset(content for _, content in _CANONICAL_GUIDES)
+_GUIDE_TERMS = frozenset(keyword for guide in _GUIDES.values() for keyword in guide.keywords)
+
+
+def _guide_query(message, intent, *, public_terms_only=False):
+    terms = matched_guide_terms(message)
+    if any(term in _GUIDES["scope"].keywords for term in terms):
+        anchor = "scope"
+    elif intent in ("availability", "booking", "cancel", "reschedule"):
+        anchor = intent
+    else:
+        anchor = None if terms else "navigation"
+
+    if anchor:
+        return _indexed_text(_GUIDES[anchor]), anchor
+    if public_terms_only:
+        return " ".join(terms), anchor
+    return re.sub(r"请问|能不能|可不可以|能否|怎么|如何|需要|什么|[吗呢嘛]", " ", message).strip() or message, anchor
+
+
+def _guide_relevance(terms):
+    return {guide_id: overlap for guide_id, guide in _GUIDES.items()
+            if guide_id != "scope" and (overlap := sum(len(term) for term in terms.intersection(guide.keywords)))}
+
+
+def guide_rewrite_candidates(message, intent):
+    query, anchor = _guide_query(message, intent, public_terms_only=True)
+    if anchor:
+        return {}
+    relevant = _guide_relevance(set(query.split()))
+    return {guide_id: _GUIDES[guide_id].title for guide_id in relevant
+            if intent == "navigation" or guide_id == intent}
+
+
+def _verified_citations(results, anchor):
+    ids = _verified_source_ids(results)
+    if anchor:
+        if anchor not in ids:
+            raise HospitalGuideUnavailable("未找到对应的挂号指南。")
+        ids = [anchor]
+    else:
+        ids = [guide_id for guide_id in ids if guide_id != "scope"][:1]
+    if not ids:
+        raise HospitalGuideUnavailable("未找到可核验的挂号指南。")
+    return [_GUIDES[guide_id].citation(guide_id) for guide_id in ids]
+
+
+def _verified_source_ids(results):
+    return list(dict.fromkeys(
+        guide_id for result in results
+        if isinstance(result.get("title"), str) and isinstance(result.get("content"), str)
+        and (guide_id := _CANONICAL_GUIDES.get((result["title"], result["content"]))) is not None
+    ))
+
+
 class HospitalGuideSearch:
     """Use EchoMind's Chroma document and query path with a separate guide corpus."""
 
@@ -187,11 +244,13 @@ class HospitalGuideSearch:
         self.knowledge_base = knowledge_base
 
     @classmethod
-    def open(cls, path=None, *, host=None, port=8000):
+    def open(cls, path=None, *, host=None, port=8000, readonly=False):
         import chromadb
 
         from echomind_tools.knowledge_base import KnowledgeBase
 
+        if readonly and not host:
+            raise ValueError("The read-only hospital guide requires a Chroma host.")
         settings = chromadb.Settings(anonymized_telemetry=False)
 
         class HospitalKnowledgeBase(KnowledgeBase):
@@ -206,14 +265,17 @@ class HospitalGuideSearch:
                 else:
                     raise ValueError("Provide the hospital Chroma host or a dedicated local path.")
                 self._use_server = bool(host)
-                self._collection = self._client.get_or_create_collection(
-                    name=self.COLLECTION_NAME,
-                    metadata={"hnsw:space": "cosine", "description": cls.COLLECTION_DESCRIPTION},
-                    embedding_function=HospitalGuideEmbedding(),
-                )
+                options = {"name": self.COLLECTION_NAME, "embedding_function": HospitalGuideEmbedding()}
+                if readonly:
+                    self._collection = self._client.get_collection(**options)
+                else:
+                    self._collection = self._client.get_or_create_collection(
+                        **options, metadata={"hnsw:space": "cosine", "description": cls.COLLECTION_DESCRIPTION},
+                    )
 
         knowledge_base = HospitalKnowledgeBase()
-        knowledge_base.add_documents(cls.seed_documents())
+        if not readonly:
+            knowledge_base.add_documents(cls.seed_documents())
         return cls(knowledge_base)
 
     @staticmethod
@@ -221,36 +283,21 @@ class HospitalGuideSearch:
         return [{"title": guide.title, "content": _indexed_text(guide)} for guide in _GUIDES.values()]
 
     def retrieve(self, message: str, intent: str = "navigation") -> list[dict]:
-        short_message = "".join(message.split())
-        scope = _GUIDES["scope"]
-        anchor = ("scope" if any(word in short_message for word in scope.keywords)
-                  else intent if intent in ("availability", "booking", "cancel", "reschedule") else None)
-        if anchor is None and not any(
-            keyword in short_message for guide in _GUIDES.values() for keyword in guide.keywords
-        ):
-            anchor = "navigation"
-        query = (_indexed_text(_GUIDES[anchor]) if anchor else
-                 re.sub(r"请问|能不能|可不可以|能否|怎么|如何|需要|什么|[吗呢嘛]", " ", message).strip() or message)
+        query, anchor = _guide_query(message, intent)
         try:
             results = self.knowledge_base.search(query, top_k=len(_GUIDES))
         except Exception as exc:
             logger.warning("Hospital Chroma query failed (%s)", type(exc).__name__)
             raise HospitalGuideUnavailable("暂时无法读取挂号指南。") from exc
 
-        canonical = {(guide.title, _indexed_text(guide)): guide_id for guide_id, guide in _GUIDES.items()}
-        ids = list(dict.fromkeys(
-            guide_id for result in results
-            if (guide_id := canonical.get((result.get("title"), result.get("content")))) is not None
-        ))
-        if anchor:
-            if anchor not in ids:
-                raise HospitalGuideUnavailable("未找到对应的挂号指南。")
-            ids = [anchor]
-        else:
-            ids = [guide_id for guide_id in ids if guide_id != "scope"][:1]
-        if not ids:
-            raise HospitalGuideUnavailable("未找到可核验的挂号指南。")
-        return [_GUIDES[guide_id].citation(guide_id) for guide_id in ids]
+        return _verified_citations(results, anchor)
+
+    async def search_handler(self, params, context):
+        query = params["query"]
+        terms = query.split()
+        if query not in _INDEXED_QUERIES and (not terms or set(terms) - _GUIDE_TERMS):
+            raise HospitalGuideUnavailable("查询必须来自挂号指南词表。")
+        return await self.knowledge_base.search_handler(params, context)
 
     def advice(self, message: str, intent: str | None = None) -> dict:
         intent = intent or route_intent(message)
@@ -261,3 +308,70 @@ class HospitalGuideSearch:
             "citations": citations,
             "retrieval_backend": "chromadb",
         }
+
+
+@dataclass(frozen=True)
+class MCPGuideResult:
+    citations: list[dict]
+    query_count: int
+    reranked: bool
+    model_reranked: bool = False
+
+
+class HospitalMCPGuideSearch:
+    def __init__(self, client):
+        self._client = client
+        self.protocol_version = client.protocol_version
+
+    async def retrieve(self, message, intent="navigation"):
+        return (await self.retrieve_with_evidence(message, intent)).citations
+
+    async def retrieve_with_evidence(self, message, intent="navigation", *, model_order=()):
+        from echomind_tools.protocol import MCPToolError
+
+        query, anchor = _guide_query(message, intent, public_terms_only=True)
+        queries = [query]
+        if not anchor:
+            scores = _guide_relevance(set(query.split()))
+            if not scores:
+                raise HospitalGuideUnavailable("未找到可核验的挂号指南。")
+            order = tuple(dict.fromkeys(item for item in model_order if isinstance(item, str) and item in scores
+                                        and (intent == "navigation" or item == intent)))
+            rewrite_id = order[0] if order else max(scores, key=scores.get)
+            # A versioned guide rewrites the recognized public terms without forwarding the user's text.
+            queries.append(_indexed_text(_GUIDES[rewrite_id]))
+
+        batches = []
+        try:
+            for text in queries:
+                batches.append(await self._client.search_handler({"query": text, "top_k": len(_GUIDES)}))
+        except MCPToolError as exc:
+            logger.warning("Hospital MCP guide search failed (%s)", exc)
+            raise HospitalGuideUnavailable("暂时无法读取挂号指南。") from exc
+
+        if anchor:
+            return MCPGuideResult(_verified_citations(batches[0], anchor), len(queries), False)
+
+        ranks = {}
+        for items in batches:
+            for rank, guide_id in enumerate(_verified_source_ids(items), start=1):
+                if guide_id in scores:
+                    ranks[guide_id] = ranks.get(guide_id, 0.0) + 1 / rank
+        if not ranks:
+            raise HospitalGuideUnavailable("未找到可核验的挂号指南。")
+        # Prefer the model order only when its exact rewrite retrieved the same verified source.
+        verified_order = order if order and order[0] in _verified_source_ids(batches[1]) else ()
+        best = next((guide_id for guide_id in verified_order if guide_id in ranks), None)
+        if best is None:
+            best = max(ranks, key=lambda guide_id: (scores[guide_id], ranks[guide_id]))
+        return MCPGuideResult([_GUIDES[best].citation(best)], len(queries), True, bool(verified_order))
+
+
+@asynccontextmanager
+async def hospital_guide_backend(host, port):
+    from echomind_tools.connection import server_parameters
+    from echomind_tools.stdio_client import connect_stdio
+
+    params = server_parameters(chroma_host=host, chroma_port=port, hospital_guides=True)
+    async with connect_stdio(params) as client:
+        yield HospitalMCPGuideSearch(client)

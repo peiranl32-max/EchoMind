@@ -1,6 +1,7 @@
 import asyncio
 import json
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
@@ -260,20 +261,32 @@ def test_integrated_provider_uses_configured_file_only_in_deepseek_mode(monkeypa
     monkeypatch.setattr(redis.Redis, "from_url", lambda *_, **__: SimpleNamespace(ping=lambda: True))
     monkeypatch.setattr(AsyncRedis, "from_url", lambda *_, **__: object())
     monkeypatch.setattr(HospitalGuideSearch, "open", lambda **_: SimpleNamespace(retrieve=lambda *_: []))
+    @asynccontextmanager
+    async def mcp_backend(*_):
+        yield SimpleNamespace(protocol_version="offline-test-protocol")
+
+    monkeypatch.setattr("workflows.hospital_navigation.hospital_guide_backend", mcp_backend)
     created = []
     closed = []
 
     async def close():
         closed.append(True)
 
+    async def unexpected_request(**_):
+        pytest.fail("Checking startup must not call the model")
+
     def create_sdk(**kwargs):
         created.append(kwargs)
-        return SimpleNamespace(close=close)
+        return SimpleNamespace(close=close, messages=SimpleNamespace(create=unexpected_request))
 
     monkeypatch.setattr(anthropic, "AsyncAnthropic", create_sdk)
     with TestClient(create_integrated_app()) as demo:
         status = demo.get("/health").json()
     assert status["mode"] == "integrated"
+    assert status["stack"] == {
+        "agent_executor": "langchain", "orchestrator": "langgraph", "knowledge": "mcp-stdio",
+        "mcp_protocol_version": "offline-test-protocol", "skills": "dynamic",
+    }
     if provider == "local":
         assert "chat_provider" not in status
         assert not created and not closed

@@ -1,16 +1,24 @@
 import json
+from contextlib import asynccontextmanager
+from datetime import date
 
 import httpx
 import pytest
+from anthropic import AsyncAnthropic
+from fastapi.testclient import TestClient
 
+from api.hospital_demo import create_app
 from evaluation import hospital_eval
+from workflows.hospital_agents import HospitalAgents
+from workflows.hospital_booking import HospitalBooking
+from workflows.hospital_navigation import get_guide
 
 
 def test_hospital_eval_fixture_stays_within_call_budget():
     cases, sha256, chats = hospital_eval.read_cases()
-    assert len(cases) == 16
+    assert len(cases) == 20
     assert len(sha256) == 64
-    assert chats == 17
+    assert chats == 23
     assert sum(hospital_eval.step_budget(step) for case in cases for step in case["steps"]) <= hospital_eval.MAX_MODEL_CALLS
 
 
@@ -79,6 +87,67 @@ def test_hospital_eval_requires_complete_composition_not_just_citations():
     assert set(hospital_eval.checks(expected, actual, False)) == {
         "composer", "visible_answer", "response_complete",
     }
+
+
+def test_hospital_eval_requires_actual_framework_and_mcp_evidence():
+    route = {"stage": "route", "orchestration_backend": "langgraph", "execution_backend": "langchain",
+             "skills": ["hospital_booking"]}
+    retrieval = {"stage": "retrieve", "backend": "mcp-stdio", "status": "matched", "source_ids": ["cancel"]}
+    assert hospital_eval.integration_failures([route, retrieval, {**retrieval, "source_ids": ["availability"]}]) == []
+    assert hospital_eval.integration_failures([route, retrieval]) == ["mcp_retrieval"]
+    assert hospital_eval.integration_failures([
+        {**route, "skills": []}, retrieval, {**retrieval, "status": "unavailable"},
+    ]) == ["dynamic_skill_selection", "mcp_retrieval"]
+
+
+def test_offline_malformed_provider_output_keeps_booking_and_verifiable_canonical_citation():
+    attempts = []
+
+    def provide(request):
+        payload = json.loads(request.content)
+        attempts.append(payload)
+        assert payload["max_tokens"] == 256
+        assert "DO-NOT-SEND" not in request.content.decode()
+        return httpx.Response(200, json={
+            "id": "msg_offline", "type": "message", "role": "assistant", "model": "deepseek-flash",
+            "content": [{"type": "text", "text": '{"format":"echomind.reply.v1","summary":"untrusted-json"'}],
+            "stop_reason": "end_turn", "stop_sequence": None,
+            "usage": {"input_tokens": 50, "output_tokens": 14},
+        })
+
+    sdk = AsyncAnthropic(api_key="offline", base_url="https://offline.invalid", max_retries=0,
+                         http_client=httpx.AsyncClient(transport=httpx.MockTransport(provide)))
+    guide = get_guide("cancel")
+    agents = HospitalAgents(lambda _, intent: [get_guide(intent)], integrated=True, deepseek_client=sdk)
+    booking = HospitalBooking(today=date(2026, 12, 11))
+
+    @asynccontextmanager
+    async def lifespan(_):
+        async with sdk:
+            yield
+
+    with TestClient(create_app(booking, agents=agents, lifespan=lifespan)) as client:
+        session = "/sessions/" + client.post("/sessions").json()["session_id"]
+        slots = client.post(session + "/search", json={
+            "campus": "east", "department": "dental", "date": "2026-12-11",
+        }).json()["slots"]
+        slot = next(item["id"] for item in slots if item["remaining"] > 0)
+        assert client.post(session + "/select", json={"slot_id": slot}).status_code == 200
+        confirmed = client.post(session + "/confirm", json={"slot_id": slot}).json()["appointment"]
+        response = client.post(session + "/chat", json={"message": "请问怎么退号？ DO-NOT-SEND"})
+        assert response.status_code == 200, response.text
+        raw = response.json()
+        trace = hospital_eval.trace_of(raw)
+        model = next(step for step in trace if step["stage"] == "model")
+        assert model["backend"] == "langchain"
+        assert model["status"] == "invalid_response"
+        assert len(attempts) == hospital_eval.model_calls(trace) == 1
+        assert hospital_eval.evidence(raw, trace)["degraded"] is True
+        assert raw["response_complete"] is True
+        assert raw["appointment"] == confirmed
+        assert raw["citations"] == [guide]
+        assert all(sentence in raw["message"] for sentence in guide["text"].split("。") if sentence)
+        assert "untrusted-json" not in response.text
 
 
 @pytest.mark.parametrize("provider_failure", [True, False])

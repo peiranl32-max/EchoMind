@@ -36,7 +36,7 @@ def test_deepseek_intent_and_grounded_answer_receive_public_projection_only():
         payload = json.loads(request["messages"][0]["content"])
         requests.append(payload)
         if len(requests) == 1:
-            output = {"intent": "reschedule"}
+            output = {"intent": "reschedule", "confidence": 0.9}
         else:
             allowed = payload["allowed_openings"]
             output = {"format": PROTOCOL, "summary": allowed[0], "policy_refs": list(payload["source_references"])}
@@ -50,6 +50,8 @@ def test_deepseek_intent_and_grounded_answer_receive_public_projection_only():
         plan = await agents.interpret(question, context, history=history, catalog=HospitalBooking().catalog())
         assert plan.intent == "reschedule" and not plan.lookup and plan.patch == {}
         assert plan.trace["provider"] == "deepseek" and plan.trace["status"] == "ok"
+        assert plan.trace["model_vote"] == "reschedule"
+        assert plan.trace["fusion_scores"]["reschedule"] > plan.trace["fusion_scores"]["booking"]
         answer = await agents.run(plan.intent, question=question, context=context)
         model = next(item for item in answer["trace"] if item["stage"] == "model")
         assert model["status"] == "ok"
@@ -61,3 +63,15 @@ def test_deepseek_intent_and_grounded_answer_receive_public_projection_only():
     assert requests[0]["candidates"] == ["reschedule", "booking"]
     assert requests[1]["context"] == {"campus": "西院区", "department": "口腔科"}
     assert all(value not in str(requests) for value in ("TESTMARK", "13900001111", "2026-12-11"))
+
+
+def test_weak_model_vote_does_not_override_rule_and_vector_scores():
+    async def send(**_):
+        return SimpleNamespace(stop_reason="end_turn", content=['{"intent":"booking","confidence":0.01}'])
+
+    agents = HospitalAgents(deepseek_client=SimpleNamespace(messages=SimpleNamespace(create=send)))
+    plan = asyncio.run(agents.interpret("预约已经确认了，怎么换个预约时段？", {},
+                                        catalog=HospitalBooking().catalog()))
+    assert plan.intent == "reschedule" and not plan.lookup
+    assert plan.trace["model_vote"] == "booking"
+    assert plan.trace["signal_weights"] == {"model": 0.7, "embedding": 0.2, "rule": 0.1}

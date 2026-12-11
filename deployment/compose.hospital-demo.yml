@@ -33,6 +33,7 @@ services:
       ECHOMIND_HOSPITAL_CHROMA_HOST: chroma
       ECHOMIND_HOSPITAL_CHROMA_PORT: "8000"
       ECHOMIND_HOSPITAL_PUBLIC_SCHEDULE_ENABLED: ${ECHOMIND_HOSPITAL_PUBLIC_SCHEDULE_ENABLED:-false}
+      ECHOMIND_HOSPITAL_ALERT_WEBHOOK: ${ECHOMIND_HOSPITAL_ALERT_WEBHOOK:-}
       ANONYMIZED_TELEMETRY: "FALSE"
       PYTHONPATH: /source
     volumes:
@@ -44,6 +45,7 @@ services:
       - ../evaluation:/source/evaluation:ro
       - ../echomind_tools:/source/echomind_tools:ro
       - ../workflows:/source/workflows:ro
+      - ../skills/hospital:/source/skills/hospital:ro
     ports: ["127.0.0.1:${ECHOMIND_HOSPITAL_PORT:-8012}:8000"]
     depends_on:
       redis:
