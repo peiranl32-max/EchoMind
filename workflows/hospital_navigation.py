@@ -1,11 +1,18 @@
 """Specialist routing and cited administrative guidance for the booking demo."""
 
+import asyncio
 import hashlib
 import logging
 import math
 import re
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from time import monotonic
+
+from echomind_tools.protocol import MCPToolError
+from echomind_tools.tool_manager import CircuitBreaker, CircuitState
+from workflows.hospital_guide_store import COLLECTION, HospitalGuideStore
 
 
 logger = logging.getLogger(__name__)
@@ -180,14 +187,15 @@ def _indexed_text(guide: Guide) -> str:
 
 _CANONICAL_GUIDES = {(guide.title, _indexed_text(guide)): guide_id for guide_id, guide in _GUIDES.items()}
 _INDEXED_QUERIES = frozenset(content for _, content in _CANONICAL_GUIDES)
+_INDEXED_TOPICS = {content: ident for (_, content), ident in _CANONICAL_GUIDES.items()}
 _GUIDE_TERMS = frozenset(keyword for guide in _GUIDES.values() for keyword in guide.keywords)
 
 
-def _guide_query(message, intent, *, public_terms_only=False):
+def _guide_query(message, intent, *, public_terms_only=False, exact=False):
     terms = matched_guide_terms(message)
     if any(term in _GUIDES["scope"].keywords for term in terms):
         anchor = "scope"
-    elif intent in ("availability", "booking", "cancel", "reschedule"):
+    elif (exact and intent in _GUIDES) or intent in ("availability", "booking", "cancel", "reschedule"):
         anchor = intent
     else:
         anchor = None if terms else "navigation"
@@ -239,9 +247,11 @@ class HospitalGuideSearch:
 
     COLLECTION_NAME = "echomind_hospital_guides_v1"
     COLLECTION_DESCRIPTION = "EchoMind simulated hospital guides v1"
+    MANAGED_COLLECTION = COLLECTION
 
-    def __init__(self, knowledge_base):
+    def __init__(self, knowledge_base, managed=None):
         self.knowledge_base = knowledge_base
+        self.managed = managed
 
     @classmethod
     def open(cls, path=None, *, host=None, port=8000, readonly=False):
@@ -276,7 +286,16 @@ class HospitalGuideSearch:
         knowledge_base = HospitalKnowledgeBase()
         if not readonly:
             knowledge_base.add_documents(cls.seed_documents())
-        return cls(knowledge_base)
+        if cls.MANAGED_COLLECTION is None:
+            return cls(knowledge_base)
+        chroma = knowledge_base._client
+        store = (chroma.get_collection(cls.MANAGED_COLLECTION, embedding_function=None) if readonly
+                 else chroma.get_or_create_collection(cls.MANAGED_COLLECTION, embedding_function=None))
+        return cls(knowledge_base, HospitalGuideStore(store))
+
+    def citation(self, guide_id):
+        standard = get_guide(guide_id)
+        return standard or (self.managed.citation(guide_id) if self.managed is not None else None)
 
     @staticmethod
     def seed_documents():
@@ -297,7 +316,19 @@ class HospitalGuideSearch:
         terms = query.split()
         if query not in _INDEXED_QUERIES and (not terms or set(terms) - _GUIDE_TERMS):
             raise HospitalGuideUnavailable("查询必须来自挂号指南词表。")
-        return await self.knowledge_base.search_handler(params, context)
+        results = await self.knowledge_base.search_handler(params, context)
+        if self.managed is None:
+            return results
+        topics = {_INDEXED_TOPICS[query]} if query in _INDEXED_TOPICS else _guide_relevance(set(terms))
+        for topic in sorted(topics):
+            try:
+                active = await asyncio.to_thread(self.managed.active, topic)
+            except Exception as error:
+                logger.warning("Optional hospital guide read failed (%s)", type(error).__name__)
+                break
+            if active:
+                results.append({"content": active["text"], "title": active["title"], "managed_id": active["id"]})
+        return results
 
     def advice(self, message: str, intent: str | None = None) -> dict:
         intent = intent or route_intent(message)
@@ -319,17 +350,76 @@ class MCPGuideResult:
 
 
 class HospitalMCPGuideSearch:
-    def __init__(self, client):
+    def __init__(self, client, *, managed=None, clock=monotonic):
         self._client = client
+        self._managed = managed
+        self._clock = clock
+        self._cache = OrderedDict()
+        self._breaker = CircuitBreaker(failure_threshold=3, recovery_s=15)
+        self._probing = False
+        self._generation = 0
+        self._cache_hits = 0
+        self._mcp_attempts = 0
         self.protocol_version = client.protocol_version
+
+    def invalidate(self):
+        self._generation += 1
+        self._cache.clear()
+
+    def stats(self):
+        return {"cached_queries": len(self._cache), "cache_hits": self._cache_hits,
+                "mcp_attempts": self._mcp_attempts, "circuit_state": self._breaker.state.value}
+
+    async def _search(self, text):
+        if cached := self._cache.get(text):
+            if self._clock() < cached[0]:
+                self._cache.move_to_end(text)
+                self._cache_hits += 1
+                return cached[1]
+            del self._cache[text]
+        if self._probing or not self._breaker.allow():
+            raise MCPToolError("hospital_mcp_circuit_open")
+        probe = self._breaker.state == CircuitState.HALF_OPEN
+        self._probing = probe
+        generation = self._generation
+        try:
+            self._mcp_attempts += 1
+            result = await self._client.search_handler({"query": text, "top_k": len(_GUIDES)})
+        except MCPToolError:
+            self._breaker.record_failure()
+            raise
+        else:
+            self._breaker.record_success()
+            if self._generation == generation:
+                self._cache[text] = (self._clock() + 10, result)
+                self._cache.move_to_end(text)
+                if len(self._cache) > 24:
+                    self._cache.popitem(last=False)
+            return result
+        finally:
+            if probe:
+                self._probing = False
+
+    async def _supplement(self, batches, topic):
+        if self._managed is None:
+            return []
+        try:
+            active = await asyncio.to_thread(self._managed.active, topic)
+        except Exception as error:
+            logger.warning("Optional hospital guide verification failed (%s)", type(error).__name__)
+            return []
+        if active and any(
+            row.get("managed_id") == active["id"] and row.get("title") == active["title"]
+            and row.get("content") == active["text"] for items in batches for row in items
+        ):
+            return [active]
+        return []
 
     async def retrieve(self, message, intent="navigation"):
         return (await self.retrieve_with_evidence(message, intent)).citations
 
-    async def retrieve_with_evidence(self, message, intent="navigation", *, model_order=()):
-        from echomind_tools.protocol import MCPToolError
-
-        query, anchor = _guide_query(message, intent, public_terms_only=True)
+    async def retrieve_with_evidence(self, message, intent="navigation", *, model_order=(), exact=False):
+        query, anchor = _guide_query(message, intent, public_terms_only=True, exact=exact)
         queries = [query]
         if not anchor:
             scores = _guide_relevance(set(query.split()))
@@ -344,13 +434,15 @@ class HospitalMCPGuideSearch:
         batches = []
         try:
             for text in queries:
-                batches.append(await self._client.search_handler({"query": text, "top_k": len(_GUIDES)}))
+                batches.append(await self._search(text))
         except MCPToolError as exc:
             logger.warning("Hospital MCP guide search failed (%s)", exc)
             raise HospitalGuideUnavailable("暂时无法读取挂号指南。") from exc
 
         if anchor:
-            return MCPGuideResult(_verified_citations(batches[0], anchor), len(queries), False)
+            citations = _verified_citations(batches[0], anchor)
+            citations.extend(await self._supplement(batches, anchor))
+            return MCPGuideResult(citations, len(queries), False)
 
         ranks = {}
         for items in batches:
@@ -364,14 +456,15 @@ class HospitalMCPGuideSearch:
         best = next((guide_id for guide_id in verified_order if guide_id in ranks), None)
         if best is None:
             best = max(ranks, key=lambda guide_id: (scores[guide_id], ranks[guide_id]))
-        return MCPGuideResult([_GUIDES[best].citation(best)], len(queries), True, bool(verified_order))
+        citations = [_GUIDES[best].citation(best), *await self._supplement(batches, best)]
+        return MCPGuideResult(citations, len(queries), True, bool(verified_order))
 
 
 @asynccontextmanager
-async def hospital_guide_backend(host, port):
+async def hospital_guide_backend(host, port, *, managed=None):
     from echomind_tools.connection import server_parameters
     from echomind_tools.stdio_client import connect_stdio
 
     params = server_parameters(chroma_host=host, chroma_port=port, hospital_guides=True)
     async with connect_stdio(params) as client:
-        yield HospitalMCPGuideSearch(client)
+        yield HospitalMCPGuideSearch(client, managed=managed)

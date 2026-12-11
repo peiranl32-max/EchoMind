@@ -1,10 +1,11 @@
-"""Structured memory for simulated booking sessions and opt-in browser recall."""
+"""Structured memory for simulated booking sessions and opt-in recall."""
 
 import json
 import re
 from collections import Counter
 from datetime import date
 from hashlib import sha256
+from secrets import token_hex
 
 from workflows.hospital_booking import CAMPUSES, DEPARTMENTS
 from workflows.hospital_navigation import HospitalGuideEmbedding
@@ -39,6 +40,7 @@ _HISTORY_LIMIT = 32
 _RECALL_LIMIT = 6
 _TTL = 30 * 24 * 60 * 60
 _PROFILE_TOKEN = re.compile(r"[0-9a-f]{64}")
+_ACCOUNT_TOKEN = re.compile(r"em_[0-9a-f]{64}")
 _APPEND_PROFILE = """
 if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end
 redis.call('LPUSH', KEYS[2], ARGV[1])
@@ -156,15 +158,36 @@ class HospitalMemory:
 
     @staticmethod
     def _profile_keys(profile_key):
-        if not isinstance(profile_key, str) or not _PROFILE_TOKEN.fullmatch(profile_key):
-            raise ValueError("Invalid browser memory key.")
+        if not isinstance(profile_key, str) or not (
+            _PROFILE_TOKEN.fullmatch(profile_key) or _ACCOUNT_TOKEN.fullmatch(profile_key)
+        ):
+            raise ValueError("Invalid memory key.")
         digest = sha256(profile_key.encode("ascii")).hexdigest()
-        prefix = f"echomind:hospital-demo:v1:browser-memory:{digest}"
+        kind = "account" if profile_key.startswith("em_") else "browser"
+        prefix = f"echomind:hospital-demo:v1:{kind}-memory:{digest}"
         return f"{prefix}:enabled", f"{prefix}:summary"
 
     async def enable_profile(self, profile_key):
+        if not _PROFILE_TOKEN.fullmatch(profile_key):
+            raise ValueError("Invalid browser memory key.")
         active_key, _ = self._profile_keys(profile_key)
         await self._redis.set(active_key, "1", ex=_TTL, nx=True)
+
+    async def create_account(self):
+        key = "em_" + token_hex(32)
+        active_key, _ = self._profile_keys(key)
+        if not await self._redis.set(active_key, "1", ex=_TTL, nx=True):
+            raise RuntimeError("Could not allocate demo account.")
+        return key
+
+    async def account_active(self, key):
+        if not _ACCOUNT_TOKEN.fullmatch(key):
+            return False
+        active, _ = self._profile_keys(key)
+        async with self._redis.pipeline(transaction=True) as pipe:
+            pipe.exists(active)
+            exists, = await pipe.execute()
+        return bool(exists)
 
     async def clear_profile(self, profile_key):
         await self._redis.delete(*self._profile_keys(profile_key))
@@ -208,6 +231,11 @@ class HospitalMemory:
         result = {"summaries": summaries[:_RECALL_LIMIT], "preferences": _preferences_from_redis(preferences)}
         if profile_keys:
             result["profile"] = _profile_view(active, shared)
+            if profile_key.startswith("em_"):
+                result["profile"]["kind"] = "account"
+                result["profile"]["recent_actions"] = dict(Counter(
+                    item["intent"] for item in shared if item["intent"] in _INTENTS
+                ))
         if query:
             result["recall"] = recall
         return result
@@ -222,7 +250,12 @@ class HospitalMemory:
             pipe.lpush(summary_key, encoded)
             pipe.ltrim(summary_key, 0, _HISTORY_LIMIT - 1)
             pipe.expire(summary_key, _TTL)
-            if profile_keys and intent == "availability" and "search_slots" in payload["actions"]:
+            share = (intent == "availability" and "search_slots" in payload["actions"]) or (
+                bool(profile_key and profile_key.startswith("em_"))
+                and any(action in {"confirm_booking", "reschedule_booking", "cancel_booking"}
+                        for action in payload["actions"])
+            )
+            if profile_keys and share:
                 # A concurrent clear removes the marker before any later write can recreate the profile.
                 pipe.eval(_APPEND_PROFILE, 2, *profile_keys, encoded, _HISTORY_LIMIT, _TTL)
             await pipe.execute()

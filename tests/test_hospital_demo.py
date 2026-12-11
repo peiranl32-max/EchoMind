@@ -250,7 +250,8 @@ def test_deepseek_mode_requires_an_explicit_credential(monkeypatch):
 
 
 @pytest.mark.parametrize("provider", ["local", "deepseek"])
-def test_integrated_provider_uses_configured_file_only_in_deepseek_mode(monkeypatch, tmp_path, provider):
+@pytest.mark.parametrize("custom", [False, True])
+def test_integrated_provider_uses_configured_file_only_in_deepseek_mode(monkeypatch, tmp_path, provider, custom):
     key_file = tmp_path / "configured-model-secret"
     key_file.write_text("offline-file-test-key\n", encoding="utf-8")
     monkeypatch.setenv("ECHOMIND_HOSPITAL_PROVIDER", provider)
@@ -258,6 +259,11 @@ def test_integrated_provider_uses_configured_file_only_in_deepseek_mode(monkeypa
     monkeypatch.setenv("DEEPSEEK_API_KEY", "unused-test-key")
     monkeypatch.setenv("ECHOMIND_HOSPITAL_REDIS_URL", "redis://127.0.0.1:6379/0")
     monkeypatch.setenv("ECHOMIND_HOSPITAL_CHROMA_HOST", "127.0.0.1")
+    if custom:
+        monkeypatch.setenv("ECHOMIND_HOSPITAL_MODEL_BASE_URL", "https://models.example.test/anthropic/")
+        monkeypatch.setenv("ECHOMIND_HOSPITAL_MODEL", "replacement-default")
+        monkeypatch.setenv("ECHOMIND_HOSPITAL_INTENT_MODEL", "replacement-intent")
+        monkeypatch.setenv("ECHOMIND_HOSPITAL_BOOKING_MODEL", "replacement-booking")
     monkeypatch.setattr(redis.Redis, "from_url", lambda *_, **__: SimpleNamespace(ping=lambda: True))
     monkeypatch.setattr(AsyncRedis, "from_url", lambda *_, **__: object())
     monkeypatch.setattr(HospitalGuideSearch, "open", lambda **_: SimpleNamespace(retrieve=lambda *_: []))
@@ -292,8 +298,15 @@ def test_integrated_provider_uses_configured_file_only_in_deepseek_mode(monkeypa
         assert not created and not closed
     else:
         assert status["chat_provider"] == "deepseek"
+        assert status["chat_model"] == ("replacement-default" if custom else "deepseek-flash")
+        assert status["chat_role_models"] == (
+            {"intent": "replacement-intent", "booking": "replacement-booking"} if custom else {}
+        )
+        assert len(status["chat_endpoint_sha256"]) == 64
+        assert "models.example.test" not in json.dumps(status)
         assert created == [{
-            "api_key": "offline-file-test-key", "base_url": "https://api.deepseek.com/anthropic",
+            "api_key": "offline-file-test-key",
+            "base_url": "https://models.example.test/anthropic" if custom else "https://api.deepseek.com/anthropic",
             "timeout": 8.0, "max_retries": 0,
         }]
         assert closed == [True]

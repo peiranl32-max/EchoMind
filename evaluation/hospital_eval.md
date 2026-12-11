@@ -71,3 +71,15 @@ python -m evaluation.hospital_review judge --report holdout-v2.jsonl --key-file 
 ```
 
 Judge 每次最多 160 输出 tokens，最多 20 次调用，供应商错误即停止新的请求。仅使用本评测产生的虚构医院数据。4 次预算会从合格回合开始按固定顺序评分，其余回合保留跳过记录。
+
+## 质量版本对照和浏览器 CI
+
+对两份已保存的 Judge JSONL 执行离线对照。对照会核验套件和数据指纹、答复模型配置、Judge 模型与评分规范指纹，并要求两版的合格轮次和实际得分轮次一致。相同条数但轮次不同会明确拒绝。预算只覆盖部分轮次时，结果标明实际配对范围。
+
+```powershell
+python -m evaluation.hospital_review compare-quality --baseline holdout-v1-judge.jsonl --report holdout-v2-judge.jsonl --output holdout-v1-v2-quality.json
+```
+
+新文件记录相关性、准确性、完整性、可操作性的两版均分与差值。某项较基线下降超过 5% 时命令返回非零退出码。旧版缺失比较元数据的 Judge 报告仍可作为历史证据查看。版本对照读取原始报告，并为差异结果创建独立文件。
+
+GitHub Actions 的 `hospital-browser` 作业在临时 Compose 项目中运行锁定版本的 Playwright。Redis、ChromaDB 和 MCP 使用该作业的隔离实例，浏览器核验使用本地模型模式。作业结束时清理本轮测试实例和数据卷。Python 断网测试仍由单独作业执行。

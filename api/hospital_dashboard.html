@@ -169,6 +169,21 @@
           <button type="button" id="enable-browser-memory" class="secondary">启用跨会话记忆</button>
           <button type="button" id="clear-browser-memory" class="secondary" hidden>清除并关闭跨会话记忆</button>
           <p id="browser-memory-feedback" role="status" class="muted"></p>
+          <details id="memory-account">
+            <summary>跨设备演示记忆</summary>
+            <p class="muted">在另一设备访问同一演示服务时，用访问码找回模拟查号和办理摘要。请私下保存访问码。</p>
+            <button type="button" id="create-memory-account" class="secondary">创建演示记忆账号</button>
+            <div id="sign-in-memory-account">
+              <label>记忆访问码<input id="memory-account-key" type="password" autocomplete="off" maxlength="67"></label>
+              <button type="button" id="connect-memory-account" class="secondary">连接演示记忆</button>
+            </div>
+            <div id="memory-account-created" hidden>
+              <label>新建访问码<input id="memory-account-created-key" type="text" readonly autocomplete="off"></label>
+            </div>
+            <button type="button" id="disconnect-memory-account" class="secondary" hidden>在本设备退出</button>
+            <button type="button" id="delete-memory-account" class="secondary" hidden>清除跨设备记忆</button>
+            <p id="memory-account-feedback" role="status" class="muted"></p>
+          </details>
         </details>
         <form id="chat" class="follow-up">
           <label>变更条件或查询规则<input name="message" required maxlength="200" placeholder="例如 日期不变，改去西院" disabled></label>
@@ -179,6 +194,21 @@
           <span id="agent-name" class="tag"></span>
           <p id="agent-message"></p>
         </div>
+      </section>
+
+      <section class="panel" id="handoff-panel" hidden>
+        <h2>模拟人工复核</h2>
+        <label>复核原因
+          <select id="handoff-reason">
+            <option value="booking_state">核对预约状态</option>
+            <option value="slot_conflict">核对号源冲突</option>
+            <option value="guidance_question">核对指南说明</option>
+          </select>
+        </label>
+        <button type="button" id="handoff-start" class="secondary">提交模拟复核</button>
+        <button type="button" id="handoff-refresh" class="secondary" hidden>刷新复核状态</button>
+        <button type="button" id="handoff-resume" class="secondary" hidden>继续办理任务</button>
+        <p id="handoff-feedback" role="status" class="muted"></p>
       </section>
 
       <section class="panel" id="evidence" aria-labelledby="evidence-title" hidden>
@@ -199,6 +229,7 @@
   const key = "echomind-hospital-session";
   const rescheduleKey = key + ":reschedule";
   const browserMemoryStorage = key + ":browser-memory";
+  const accountMemoryStorage = key + ":account-memory";
   const deviceBookingPrefix = key + ":confirmed:";
   const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
   const labels = { campus: new Map(), department: new Map(), date: new Map() };
@@ -388,8 +419,10 @@
 
   async function request(path, method = "GET", body, profileKey = null) {
     const options = { method };
-    const token = profileKey || (/^\/sessions\/[^/]+\/(memory|search|chat)$/.test(path) && method !== "DELETE"
-      ? browserMemoryKey() : null);
+    const acceptsBrowser = /^\/sessions\/[^/]+\/(memory|search|chat)$/.test(path);
+    const acceptsAccount = acceptsBrowser || /^\/sessions\/[^/]+\/(confirm|cancel|reschedule)$/.test(path);
+    const token = profileKey || (method !== "DELETE" && acceptsAccount ?
+      accountMemoryKey() || (acceptsBrowser ? browserMemoryKey() : null) : null);
     const headers = {};
     if (token) headers["X-EchoMind-Memory-Key"] = token;
     if (body !== undefined) {
@@ -573,9 +606,10 @@
 
   async function refreshMemory() {
     const sessionId = state.session_id;
-    const token = browserMemoryKey();
+    const account = accountMemoryKey();
+    const token = account || browserMemoryKey();
     const data = await request("/sessions/" + sessionId + "/memory");
-    if (state?.session_id !== sessionId || token !== browserMemoryKey()) return;
+    if (state?.session_id !== sessionId || token !== (accountMemoryKey() || browserMemoryKey())) return;
     byId("session-memory").hidden = data.status === "disabled";
     const saved = Object.entries(data.preferences).map(([field, value]) => fields[field] + " " + fieldLabel(field, value));
     text("saved-preferences", saved.length ? "常用条件  " + saved.join("、") : "尚未保存常用条件。");
@@ -585,16 +619,118 @@
     }));
     const profile = data.profile;
     if (token && data.status === "ok" && !profile?.active) {
-      localStorage.removeItem(browserMemoryStorage);
+      localStorage.removeItem(account ? accountMemoryStorage : browserMemoryStorage);
+      if (account) {
+        byId("memory-account-created-key").value = "";
+        byId("memory-account-created").hidden = true;
+      }
     }
+    const accountActive = profile?.active && profile.kind === "account";
     byId("enable-browser-memory").hidden = Boolean(profile?.active);
-    byId("clear-browser-memory").hidden = !profile?.active;
+    byId("clear-browser-memory").hidden = !profile?.active || accountActive;
+    for (const id of ["create-memory-account", "sign-in-memory-account"]) byId(id).hidden = accountActive;
+    for (const id of ["disconnect-memory-account", "delete-memory-account"]) byId(id).hidden = !accountActive;
     const favorites = Object.entries(profile?.favorites || {}).map(([field, value]) =>
       fieldLabel(field, value) + "（" + profile.favorite_counts[field] + " 次）");
+    const activity = accountActive ? Object.entries(profile.recent_actions || {})
+      .map(([name, count]) => (intents[name] || name) + " " + count + " 次").join("、") : "";
     text("browser-memory-summary", profile?.active
-      ? "已保存 " + profile.summary_count + " 条跨会话查号记录" + (favorites.length ? "。常查：" + favorites.join("、") : "。")
+      ? "已保存 " + profile.summary_count + (accountActive ? " 条跨设备行政记录" : " 条跨会话查号记录") +
+        (favorites.length ? "。常用条件：" + favorites.join("、") : "") +
+        (activity ? "。办理统计：" + activity : "") + "。"
       : "跨会话记忆已关闭。");
   }
+
+  function accountMemoryKey() {
+    try {
+      const value = localStorage.getItem(accountMemoryStorage);
+      return /^em_[0-9a-f]{64}$/.test(value || "") ? value : null;
+    } catch { return null; }
+  }
+
+  async function editMemoryAccount(action) {
+    if (busy || !state) return;
+    busy = true;
+    renderControls();
+    const feedback = "memory-account-feedback";
+    try {
+      if (action === "create") {
+        const created = await request("/memory/accounts", "POST");
+        localStorage.setItem(accountMemoryStorage, created.key);
+        byId("memory-account-created-key").value = created.key;
+        byId("memory-account-created").hidden = false;
+        text(feedback, "已创建演示记忆账号，可复制访问码。");
+      } else if (action === "connect") {
+        const code = byId("memory-account-key").value.trim();
+        await request("/memory/accounts/current", "GET", undefined, code);
+        localStorage.setItem(accountMemoryStorage, code);
+        byId("memory-account-key").value = "";
+        text(feedback, "已连接演示记忆。");
+      } else {
+        const code = accountMemoryKey();
+        if (action === "clear") await request("/memory/profile", "DELETE", undefined, code);
+        localStorage.removeItem(accountMemoryStorage);
+        byId("memory-account-created-key").value = "";
+        byId("memory-account-created").hidden = true;
+        text(feedback, action === "clear" ? "跨设备记忆已清除。" : "本设备已退出跨设备记忆。");
+      }
+      await refreshMemory();
+    } catch {
+      text(feedback, "无法更新演示记忆账号，请检查访问码或稍后重试。");
+    } finally {
+      busy = false;
+      renderControls();
+    }
+  }
+  byId("create-memory-account").onclick = () => editMemoryAccount("create");
+  byId("connect-memory-account").onclick = () => editMemoryAccount("connect");
+  byId("disconnect-memory-account").onclick = () => editMemoryAccount("disconnect");
+  byId("delete-memory-account").onclick = () => editMemoryAccount("clear");
+
+  const handoffLabels = {waiting_review: "等待模拟人工复核", ready: "复核已完成，可以继续",
+    stopped: "复核已停止", completed: "复核任务已完成"};
+  let handoffRevision = null;
+
+  async function updateHandoff(action) {
+    if (!state || busy) return;
+    const sessionId = state.session_id;
+    const storage = key + ":handoff:" + sessionId;
+    const base = "/sessions/" + sessionId + "/handoffs";
+    const id = sessionStorage.getItem(storage);
+    if (action !== "start" && !id) return;
+    const pendingStorage = storage + ":pending";
+    busy = true;
+    renderControls();
+    try {
+      let pending = null;
+      if (action === "start") {
+        pending = JSON.parse(sessionStorage.getItem(pendingStorage) || "null");
+        if (!pending) {
+          pending = {reason: byId("handoff-reason").value, request_id: crypto.randomUUID()};
+          sessionStorage.setItem(pendingStorage, JSON.stringify(pending));
+        }
+      }
+      const item = action === "start" ? await request(base, "POST", pending) :
+        action === "resume" ? await request(base + "/" + id + "/resume", "POST", {revision: handoffRevision}) :
+          await request(base + "/" + id);
+      if (state?.session_id !== sessionId) return;
+      sessionStorage.setItem(storage, item.id);
+      sessionStorage.removeItem(pendingStorage);
+      handoffRevision = item.revision;
+      byId("handoff-start").hidden = ["waiting_review", "ready"].includes(item.status);
+      byId("handoff-refresh").hidden = false;
+      byId("handoff-resume").hidden = item.status !== "ready";
+      text("handoff-feedback", handoffLabels[item.status] || "已读取复核任务。");
+    } catch {
+      text("handoff-feedback", "暂时无法更新复核任务，请刷新状态后重试。");
+    } finally {
+      busy = false;
+      renderControls();
+    }
+  }
+  byId("handoff-start").onclick = () => updateHandoff("start");
+  byId("handoff-refresh").onclick = () => updateHandoff("refresh");
+  byId("handoff-resume").onclick = () => updateHandoff("resume");
 
   async function editMemory(clear) {
     if (busy || !state) return;
@@ -650,7 +786,7 @@
   byId("enable-browser-memory").onclick = () => editBrowserMemory(false);
   byId("clear-browser-memory").onclick = () => editBrowserMemory(true);
   window.addEventListener("storage", event => {
-    if (event.key === browserMemoryStorage && state) refreshMemory().catch(() => {});
+    if ([browserMemoryStorage, accountMemoryStorage].includes(event.key) && state) refreshMemory().catch(() => {});
   });
   byId("session-memory").addEventListener("toggle", () => {
     if (byId("session-memory").open && state) refreshMemory().catch(() => {});
@@ -810,6 +946,10 @@
       if (!rescheduleActive()) saveReschedule(null);
       renderState();
       refreshMemory().catch(() => {});
+      request("/operations/capabilities").then(ops => {
+        byId("handoff-panel").hidden = !ops.handoff;
+        if (ops.handoff) updateHandoff("refresh");
+      }).catch(() => {});
       announce("");
     } catch {
       announce("无法载入预约页面。请检查服务连接后刷新。", true);

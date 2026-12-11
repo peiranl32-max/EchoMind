@@ -5,10 +5,12 @@ import re
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from functools import partial
+from hashlib import sha256
 from pathlib import Path
 from time import monotonic
 from typing import Literal
-from uuid import UUID
+from urllib.parse import urlsplit
+from uuid import UUID, uuid4
 
 from anyio import from_thread
 from fastapi import APIRouter, FastAPI, HTTPException, Query, Request
@@ -118,14 +120,14 @@ def _public_schedule_enabled() -> bool:
 
 def _memory_profile_key(request: Request):
     key = request.headers.get("X-EchoMind-Memory-Key")
-    if key is not None and not re.fullmatch(r"[0-9a-f]{64}", key, flags=re.ASCII):
-        raise HTTPException(400, "此浏览器的记忆凭据格式无效。")
+    if key is not None and not re.fullmatch(r"(?:em_)?[0-9a-f]{64}", key, flags=re.ASCII):
+        raise HTTPException(400, "记忆凭据格式无效。")
     return key
 
 
 def create_app(booking: HospitalBooking | None = None, *, agents=None, working_redis=None, lifespan=None,
                long_memory=None, public_schedule=None, public_guides=None, skill_manager=None,
-               runtime_status=None, alert_webhook=None) -> FastAPI:
+               runtime_status=None, alert_webhook=None, guide_by_id=get_guide, operations=None, model_config=None) -> FastAPI:
     service = booking if booking is not None else HospitalBooking()
     monitor = HospitalMonitor()
 
@@ -142,6 +144,9 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
     if getattr(agents, "integrated", False):
         agents.model_available = monitor.model_available
         agents.role_model_allowed = monitor.role_model_allowed
+        agents.route_role_scores = monitor.routing_scores
+    if operations is not None:
+        app.include_router(operations)
     public_enabled = _public_schedule_enabled()
     if public_enabled and public_schedule is None:
         from workflows.shenzhen_schedule import PublicSchedule
@@ -159,7 +164,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
     @app.middleware("http")
     async def measure_workflow(request: Request, call_next):
         if not (request.url.path == "/sessions" or request.url.path.startswith("/sessions/")
-                or request.url.path == "/memory/profile"):
+                or request.url.path.startswith("/memory/")):
             return await call_next(request)
         started = monotonic()
         code = 500
@@ -212,16 +217,31 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
         ]
         monitor.record(trace, (monotonic() - started) * 1000)
         protocol = next((item for item in trace if item["stage"] == "protocol"), {})
+        route = next((item for item in trace if item["stage"] == "route"), {})
         model_stages = [item for item in trace if item["stage"] in ("model", "intent") and item.get("model_calls")]
         complete = protocol.get("response_complete", True)
+        truncated = any(item.get("stop_reason") == "max_tokens" for item in (*model_stages, protocol))
+        answer_model = next((item for item in reversed(model_stages) if item.get("purpose") == "answer"), {})
+        request_id = route.get("request_id") or str(uuid4())
+        monitor.remember_trace(state["session_id"], request_id, trace)
+        generation = [
+            item for item in trace if item["stage"] in {"model", "intent", "protocol", "composer"}
+        ]
         return {
             **state,
             "slots": [] if slots is None else slots,
             "alternative_slots": [] if alternative_slots is None else alternative_slots,
             "requested_daypart": requested_daypart,
             **response,
+            "request_id": request_id,
+            "intent": intent,
+            "routing_reason": route.get("routing_reason", "门诊预约规则路由"),
+            "routing_confidence": route.get("routing_confidence", 1.0),
+            "protocol_status": protocol.get("status", "legacy_plain"),
+            "stop_reason": "max_tokens" if truncated else answer_model.get("stop_reason") or protocol.get("stop_reason"),
+            "generation_details": generation,
             "response_complete": complete,
-            "truncated": any(item.get("stop_reason") == "max_tokens" for item in model_stages),
+            "truncated": truncated,
             "fallback_used": any(item.get("status") != "ok" for item in model_stages)
             or any(item.get("status") == "monitor_fallback" for item in trace),
             "trace": trace,
@@ -297,6 +317,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
         status = {"simulation": True, "mode": "integrated" if agents is not None else "offline"}
         if getattr(agents, "chat_provider", None) == "deepseek":
             status["chat_provider"] = "deepseek"
+            status.update(model_config or {})
         if runtime_status is not None:
             status["stack"] = dict(runtime_status)
         return status
@@ -369,7 +390,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
 
     @app.get("/guides/{guide_id}")
     def guide(guide_id: str):
-        doc = get_guide(guide_id)
+        doc = guide_by_id(guide_id)
         if doc is None:
             raise HTTPException(404, "指南不存在。")
         return doc
@@ -381,6 +402,22 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
     @app.get("/sessions/{session_id}")
     def session(session_id: UUID):
         return service.state(str(session_id))
+
+    @app.get("/sessions/{session_id}/trace/tools")
+    def session_traces(session_id: UUID, limit: int = Query(20, ge=1, le=50)):
+        session_key = str(session_id)
+        service.state(session_key)
+        return JSONResponse({"items": monitor.recent_traces(session_key, limit=limit)},
+                            headers={"Cache-Control": "no-store"})
+
+    @app.get("/sessions/{session_id}/trace/tool/{request_id}")
+    def session_trace(session_id: UUID, request_id: UUID):
+        session_key = str(session_id)
+        service.state(session_key)
+        trace = monitor.recent_traces(session_key, request_id=str(request_id))
+        if trace is None:
+            raise HTTPException(404, "此会话没有对应的执行记录。")
+        return JSONResponse(trace, headers={"Cache-Control": "no-store"})
 
     @app.get("/sessions/{session_id}/memory")
     def session_memory(session_id: UUID, http_request: Request):
@@ -439,14 +476,39 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
     @app.post("/memory/profile", status_code=204)
     async def enable_memory_profile(request: Request):
         profile_key = _memory_profile_key(request)
-        if profile_key is None:
-            raise HTTPException(400, "缺少此浏览器的记忆凭据。")
+        if profile_key is None or profile_key.startswith("em_"):
+            raise HTTPException(400, "请使用有效的浏览器记忆凭据。")
         if long_memory is None:
             raise HTTPException(503, "当前模式无法启用跨会话记忆。")
         try:
             await long_memory.enable_profile(profile_key)
         except RedisError as exc:
             raise HTTPException(503, "预约记忆暂不可用。") from exc
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+    @app.post("/memory/accounts", status_code=201)
+    async def create_memory_account():
+        if long_memory is None:
+            raise HTTPException(503, "当前模式无法创建演示记忆账号。")
+        try:
+            key = await long_memory.create_account()
+        except (RedisError, RuntimeError) as exc:
+            raise HTTPException(503, "暂时无法创建演示记忆账号。") from exc
+        return JSONResponse({"key": key}, status_code=201, headers={"Cache-Control": "no-store"})
+
+    @app.get("/memory/accounts/current", status_code=204)
+    async def verify_memory_account(request: Request):
+        key = _memory_profile_key(request)
+        if key is None or not key.startswith("em_"):
+            raise HTTPException(400, "请提供演示记忆账号的访问码。")
+        if long_memory is None:
+            raise HTTPException(503, "当前模式无法读取演示记忆账号。")
+        try:
+            active = await long_memory.account_active(key)
+        except RedisError as exc:
+            raise HTTPException(503, "预约记忆暂不可用。") from exc
+        if not active:
+            raise HTTPException(404, "演示记忆账号不存在或已清除。")
         return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
     @app.post("/sessions/{session_id}/search")
@@ -501,25 +563,28 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
                       tools=("select_slot",))
 
     @app.post("/sessions/{session_id}/confirm")
-    def confirm(session_id: UUID, request: SlotInput):
+    def confirm(session_id: UUID, request: SlotInput, http_request: Request):
+        profile_key = _memory_profile_key(http_request)
         state = service.confirm(str(session_id), request.slot_id)
         return result(state, "booking", "模拟预约已确认，可查看确认单。",
-                      tools=("confirm_booking",))
+                      tools=("confirm_booking",), profile_key=profile_key)
 
     @app.post("/sessions/{session_id}/reschedule")
-    def reschedule(session_id: UUID, request: RescheduleInput):
+    def reschedule(session_id: UUID, request: RescheduleInput, http_request: Request):
+        profile_key = _memory_profile_key(http_request)
         state = service.reschedule(
             str(session_id), request.booking_id, request.slot_id, request.original_slot_id,
             original_revision=request.original_revision,
         )
         return result(state, "reschedule", "模拟预约已改期，新时段已确认，原时段已释放。",
-                      tools=("reschedule_booking",))
+                      tools=("reschedule_booking",), profile_key=profile_key)
 
     @app.post("/sessions/{session_id}/cancel")
-    def cancel(session_id: UUID, request: CancelInput):
+    def cancel(session_id: UUID, request: CancelInput, http_request: Request):
+        profile_key = _memory_profile_key(http_request)
         state = service.cancel(str(session_id), request.booking_id)
         return result(state, "cancel", "模拟预约已取消，号源已释放。",
-                      tools=("cancel_booking",))
+                      tools=("cancel_booking",), profile_key=profile_key)
 
     @app.post("/sessions/{session_id}/chat")
     def chat(session_id: UUID, request: ChatInput, http_request: Request):
@@ -596,6 +661,7 @@ def create_integrated_app() -> FastAPI:
     from redis import Redis
     from redis.asyncio import Redis as AsyncRedis
 
+    from api.hospital_operations import create_operations_router, read_operations_token
     from core.skill_loader import SkillManager
     from memory.hospital_memory import HospitalMemory
     from workflows.hospital_agents import HospitalAgents
@@ -622,7 +688,7 @@ def create_integrated_app() -> FastAPI:
     chroma_port = int(os.getenv("ECHOMIND_HOSPITAL_CHROMA_PORT", "8000"))
     redis_client = Redis.from_url(redis_url, socket_timeout=3, socket_connect_timeout=3)
     redis_client.ping()
-    HospitalGuideSearch.open(host=chroma_host, port=chroma_port)
+    guides = HospitalGuideSearch.open(host=chroma_host, port=chroma_port)
     public_guides = None
     if _public_schedule_enabled():
         from workflows.shenzhen_guides import ShenzhenGuides
@@ -635,11 +701,29 @@ def create_integrated_app() -> FastAPI:
     working_redis = AsyncRedis.from_url(redis_url, socket_timeout=3, socket_connect_timeout=3)
 
     client = None
+    model_config = {}
+    role_models = {}
     if key:
         from anthropic import AsyncAnthropic
 
+        base_url = os.getenv("ECHOMIND_HOSPITAL_MODEL_BASE_URL", "").strip().rstrip("/")
+        base_url = base_url or "https://api.deepseek.com/anthropic"
+        endpoint = urlsplit(base_url)
+        loopback = endpoint.hostname in ("localhost", "127.0.0.1", "::1")
+        if (not endpoint.hostname or endpoint.username is not None or endpoint.password is not None
+                or endpoint.query or endpoint.fragment or (endpoint.scheme != "https" and not (
+                    loopback and endpoint.scheme == "http"
+                ))):
+            raise RuntimeError("The model URL must be HTTPS or local HTTP, without credentials, query or fragment.")
+        model = os.getenv("ECHOMIND_HOSPITAL_MODEL", "").strip() or "deepseek-flash"
+        role_models = {
+            role: value for role in ("intent", "booking", "availability", "navigation")
+            if (value := os.getenv(f"ECHOMIND_HOSPITAL_{role.upper()}_MODEL", "").strip())
+        }
+        model_config = {"chat_model": model, "chat_role_models": role_models,
+                        "chat_endpoint_sha256": sha256(base_url.encode()).hexdigest()}
         client = AsyncAnthropic(
-            base_url="https://api.deepseek.com/anthropic", api_key=key, timeout=8.0, max_retries=0,
+            base_url=base_url, api_key=key, timeout=8.0, max_retries=0,
         )
 
     skills = SkillManager(str(Path(__file__).resolve().parents[1] / "skills" / "hospital"))
@@ -648,10 +732,10 @@ def create_integrated_app() -> FastAPI:
     stack_status = {"orchestrator": "langgraph", "agent_executor": "langchain",
                     "knowledge": "mcp-stdio", "skills": "dynamic"}
 
-    async def retrieve_guides(question, intent, *, model_order=()):
+    async def retrieve_guides(question, intent, *, model_order=(), exact=False):
         if mcp_guides is None:
             raise RuntimeError("Hospital MCP connection unavailable")
-        return await mcp_guides.retrieve_with_evidence(question, intent, model_order=model_order)
+        return await mcp_guides.retrieve_with_evidence(question, intent, model_order=model_order, exact=exact)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -663,7 +747,11 @@ def create_integrated_app() -> FastAPI:
                 resources.push_async_callback(working_redis.aclose)
             if hasattr(redis_client, "close"):
                 resources.callback(redis_client.close)
-            mcp_guides = await resources.enter_async_context(hospital_guide_backend(chroma_host, chroma_port))
+            managed = getattr(guides, "managed", None)
+            guide_options = {"managed": managed} if managed is not None else {}
+            mcp_guides = await resources.enter_async_context(hospital_guide_backend(
+                chroma_host, chroma_port, **guide_options,
+            ))
             stack_status["mcp_protocol_version"] = mcp_guides.protocol_version
             try:
                 yield
@@ -671,13 +759,21 @@ def create_integrated_app() -> FastAPI:
                 mcp_guides = None
                 stack_status.pop("mcp_protocol_version", None)
 
+    booking = HospitalBooking(redis_client=redis_client)
     return create_app(
-        HospitalBooking(redis_client=redis_client),
+        booking,
         agents=HospitalAgents(retrieve_guides, retrieval_backend="mcp-stdio", deepseek_client=client,
-                              integrated=True, skill_manager=skills),
+                              deepseek_model=model_config.get("chat_model", "deepseek-flash"),
+                              role_models=role_models, integrated=True, skill_manager=skills),
         working_redis=working_redis, lifespan=lifespan, long_memory=HospitalMemory(working_redis),
         public_guides=public_guides, skill_manager=skills, runtime_status=stack_status,
+        model_config=model_config,
         alert_webhook=os.getenv("ECHOMIND_HOSPITAL_ALERT_WEBHOOK", "").strip(),
+        guide_by_id=getattr(guides, "citation", get_guide),
+        operations=create_operations_router(booking=booking, redis=working_redis,
+                                            admin_token=read_operations_token(), guides=guides,
+                                            after_publish=lambda: mcp_guides.invalidate() if mcp_guides else None,
+                                            search_status=lambda: mcp_guides.stats() if mcp_guides else {}),
     )
 
 

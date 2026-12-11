@@ -26,6 +26,7 @@ OFFICIAL_GUIDES = {
 class ShenzhenGuides(HospitalGuideSearch):
     COLLECTION_NAME = "echomind_shenzhen_tcm_public_guides_v1"
     COLLECTION_DESCRIPTION = "Shenzhen TCM hospital public administrative guides"
+    MANAGED_COLLECTION = None
 
     @staticmethod
     def seed_documents():

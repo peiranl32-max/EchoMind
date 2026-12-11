@@ -25,6 +25,9 @@ _TIME_UNCLEAR = re.compile(r"晚一[点些]|早一[点些]|早一点|晚一点|�
 _HOW = re.compile(r"怎么|如何|流程|规则|什么意思|怎么办|能在哪|怎么查|须知")
 _CONDITION_EXCLUSION = re.compile(r"不想|不要|不用|不去|别改|不是|除外|以外|改不|不要改")
 _CLAUSE_BOUNDARY = re.compile(r"[，,。！？?!；;]|另外|还有一个问题|同时|顺便|以及")
+_TOPIC_CONJUNCTION = re.compile(
+    r"(?:和|跟|与|及|并)(?=怎么|如何|改期|改约|退号|取消|确认预约)|以及|也(?:想问|想知道|告诉我)|还想知道"
+)
 _NEGATED_CLAUSE = re.compile(r"^(?:(?:请|先|暂时)\s*)*(?:不是|不要|不用|无需|别)")
 _NEGATED_APPOINTMENT = re.compile(r"取消|退号|改期|改约|确认预约|更改预约")
 _DAYPART_WORDS = {
@@ -89,8 +92,9 @@ def public_intent_terms(message):
 def _clause_topics(text):
     results = []
     for clause in _active_clauses(text):
-        if topic := _topic(clause):
-            results.append(topic)
+        for part in _TOPIC_CONJUNCTION.split(clause):
+            if not _NEGATED_CLAUSE.match(part) and (topic := _topic(part)):
+                results.append(topic)
     return tuple(dict.fromkeys(results))
 
 
@@ -225,3 +229,10 @@ def interpret_hospital_chat(question, context, *, catalog, history=None, today=N
 
 def outside_hospital_scope(question):
     return bool(_CLINICAL_SCOPE.search(question))
+
+
+def can_reroute_guide(question, intent):
+    """Only unclassified administrative guidance may move to a peer role."""
+    return intent in {"navigation", "visit"} and not outside_hospital_scope(question) and (
+        not _clause_topics("".join(question.split()))
+    )

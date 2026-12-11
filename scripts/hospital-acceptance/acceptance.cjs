@@ -248,6 +248,30 @@ async function main() {
     assert.match((await makeChat(nextVisit.page, '上次查口腔科是哪天？')).message, /还没有可回查/);
     console.log('PASS: browser memory is opt-in, recovers safe search history only in its own browser, and clears on opt-out');
 
+    const memoryAccount = '跨设备演示记忆';
+    await nextVisit.page.getByText(memoryAccount, { exact: true }).click();
+    await button(nextVisit.page, '创建演示记忆账号').click();
+    const newKey = nextVisit.page.getByRole('textbox', { name: '新建访问码' });
+    await newKey.waitFor();
+    const accountKey = await newKey.inputValue();
+    await nextVisit.page.getByRole('combobox', { name: '科室' }).selectOption('dental');
+    await query(nextVisit.page, originalDate);
+    await separateVisit.page.getByText(memoryHeading, { exact: true }).click();
+    await separateVisit.page.getByText(memoryAccount, { exact: true }).click();
+    await separateVisit.page.getByLabel('记忆访问码').fill(accountKey);
+    await button(separateVisit.page, '连接演示记忆').click();
+    await separateVisit.page.getByText('已连接演示记忆。', { exact: true }).waitFor();
+    const crossDevice = await makeChat(separateVisit.page, '上次查口腔科是哪天？');
+    assert.ok(crossDevice.message.includes(originalDate));
+    assert.equal(crossDevice.appointment, null);
+    const detail = await json(await http.get(separateVisit.session + '/trace/tool/' + crossDevice.request_id));
+    assert.equal(detail.request_id, crossDevice.request_id);
+    assert.ok(detail.trace.some(item => item.stage === 'route'));
+    await button(separateVisit.page, '清除跨设备记忆').click();
+    await separateVisit.page.getByText('跨设备记忆已清除。', { exact: true }).waitFor();
+    assert.match((await makeChat(separateVisit.page, '上次查口腔科是哪天？')).message, /还没有可回查/);
+    console.log('PASS: an opt-in demo account recalls across independent browsers and past traces are session scoped');
+
     const available = (await search(monitor, contestedDate)).slots;
     const fillers = [];
     for (const slot of available) {

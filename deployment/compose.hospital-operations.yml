@@ -1,0 +1,9 @@
+services:
+  app:
+    environment:
+      ECHOMIND_HOSPITAL_ADMIN_TOKEN_FILE: /run/secrets/hospital_admin_token
+    secrets:
+      - hospital_admin_token
+secrets:
+  hospital_admin_token:
+    file: ${ECHOMIND_HOSPITAL_ADMIN_SECRET_PATH:?Set the path to a private operator token file}

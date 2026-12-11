@@ -81,3 +81,16 @@ def test_webhook_sends_only_new_alert_codes_without_request_details():
 
     asyncio.run(scenario())
     assert posted == [{"service": "echomind-hospital", "alerts": ["high_http_5xx_rate"]}]
+
+
+def test_trace_lookup_is_bounded_redacted_and_session_scoped():
+    with TestClient(create_app(HospitalBooking(today=date(2026, 12, 11)))) as client:
+        one, another = ("/sessions/" + client.post("/sessions").json()["session_id"] for _ in range(2))
+        reply = client.post(one + "/chat", json={"message": "怎么退号？PRIVATE-TRACE"}).json()
+        req_id = reply["request_id"]
+        assert client.get(another + "/trace/tool/" + req_id).status_code == 404
+        assert client.get(another + "/trace/tools").json() == {"items": []}
+        found = client.get(one + "/trace/tool/" + req_id)
+        assert found.status_code == 200 and found.headers["cache-control"] == "no-store"
+        assert found.json()["request_id"] == req_id and "PRIVATE-TRACE" not in found.text
+        assert len(client.get(one + "/trace/tools?limit=1").json()["items"]) == 1

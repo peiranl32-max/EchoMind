@@ -329,3 +329,33 @@ def test_browser_profile_api_isolation_and_revocation():
         assert after.json()["summaries"] == []
         assert after.headers["cache-control"] == "no-store"
         assert profile["X-EchoMind-Memory-Key"] not in after.text
+
+
+def test_demo_memory_account_recalls_across_independent_clients_and_clear_revokes_it():
+    redis = MemoryRedis()
+    memory = HospitalMemory(redis)
+    booking = HospitalBooking(today=date(2026, 12, 11))
+    app = create_app(booking, agents=HospitalAgents(), long_memory=memory)
+    first, second = TestClient(app), TestClient(app)
+    morning = {"campus": "west", "department": "dental", "date": "2026-12-11"}
+    one = "/sessions/" + first.post("/sessions").json()["session_id"]
+    two = "/sessions/" + second.post("/sessions").json()["session_id"]
+
+    created = first.post("/memory/accounts")
+    assert created.status_code == 201 and created.headers["cache-control"] == "no-store"
+    key = created.json()["key"]
+    token = {"X-EchoMind-Memory-Key": key}
+    assert first.post("/memory/profile", headers=token).status_code == 400
+    assert second.get("/memory/accounts/current", headers=token).status_code == 204
+    assert first.post(one + "/search", json=morning, headers=token).status_code == 200
+    assert second.get(two + "/memory").json()["summaries"] == []
+    response = second.get(two + "/memory", headers=token)
+    assert response.json()["profile"]["recent_actions"] == {"availability": 1}
+    assert response.json()["summaries"][0]["context"] == morning
+    assert key not in response.text
+    assert second.get(two).json()["appointment"] is None
+    assert second.delete("/memory/profile", headers=token).status_code == 204
+    assert first.get("/memory/accounts/current", headers=token).status_code == 404
+    assert first.post(one + "/search", json=morning, headers=token).status_code == 200
+    assert second.get(two + "/memory", headers=token).json()["summaries"] == []
+    assert all(key not in item for item in redis.values)

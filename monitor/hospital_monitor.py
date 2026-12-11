@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections import Counter, deque
+from collections import Counter, OrderedDict, deque
 from contextlib import asynccontextmanager, suppress
 from threading import Lock
 from time import monotonic
@@ -31,6 +31,7 @@ class HospitalMonitor:
         self._role_samples = {role: deque(maxlen=15) for role in ("availability", "booking", "navigation")}
         self._role_pauses = {}
         self._webhook_outcomes = Counter()
+        self._tool_history = OrderedDict()
         self._registry = CollectorRegistry()
         self._metrics = Metric("echomind_hospital_events", "Hospital workflow event totals", ["event"],
                                registry=self._registry)
@@ -56,6 +57,43 @@ class HospitalMonitor:
     def role_model_allowed(self, role):
         with self._lock:
             return self._clock() >= self._role_pauses.get(role, 0)
+
+    def routing_scores(self):
+        with self._lock:
+            return {
+                role: max(0.5 if self._role_pauses.get(role, 0) > self._clock() else 0.0,
+                          self._penalty(samples) if samples else 0.0)
+                for role, samples in self._role_samples.items()
+            }
+
+    def remember_trace(self, session_key, request_id, trace):
+        if not request_id:
+            return
+        fields = {
+            "route": ("agent", "primary_agent", "supporting_agents", "actual_agents", "intent",
+                      "orchestration_backend", "routing_reason", "routing_confidence"),
+            "tool": ("agent", "name", "success", "latency_ms"),
+            "retrieve": ("agent", "intent", "status", "backend", "source_ids", "query_count"),
+            "protocol": ("status", "response_complete", "stop_reason"),
+            "model": ("agent", "purpose", "status", "stop_reason", "model_calls", "duration_ms"),
+        }
+        saved = [{"stage": item["stage"], **{
+            key: item[key] for key in fields[item["stage"]] if key in item
+        }} for item in trace if item["stage"] in fields]
+        with self._lock:
+            self._tool_history[(session_key, request_id)] = saved
+            if len(self._tool_history) > 200:
+                self._tool_history.popitem(last=False)
+
+    def recent_traces(self, session_key, *, limit=20, request_id=None):
+        with self._lock:
+            if request_id is not None:
+                trace = self._tool_history.get((session_key, request_id))
+                return None if trace is None else {"request_id": request_id, "trace": trace}
+            return [
+                {"request_id": item_id, "trace": trace}
+                for (owner, item_id), trace in reversed(self._tool_history.items()) if owner == session_key
+            ][:limit]
 
     @staticmethod
     def _penalty(samples):

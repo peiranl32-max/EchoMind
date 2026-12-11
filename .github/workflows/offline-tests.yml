@@ -26,3 +26,32 @@ jobs:
             echomind-offline-tests
       - name: Verify the hospital Compose definition
         run: docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml config --quiet
+
+  hospital-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: echomind-browser-${{ github.run_id }}-${{ github.run_attempt }}
+      ECHOMIND_HOSPITAL_PORT: "8012"
+      ECHOMIND_HOSPITAL_URL: http://127.0.0.1:8012
+      ECHOMIND_HOSPITAL_EXPECT_PROVIDER: local
+      ECHOMIND_HOSPITAL_PUBLIC_SCHEDULE_ENABLED: "false"
+      ECHOMIND_HOSPITAL_ALERT_WEBHOOK: ""
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install locked Playwright and Chromium
+        run: |
+          npm --prefix scripts/hospital-acceptance ci
+          npm --prefix scripts/hospital-acceptance exec -- playwright install --with-deps chromium
+      - name: Start isolated simulated hospital
+        run: docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml up --build -d --wait --wait-timeout 90
+      - name: Run browser acceptance without model calls
+        run: npm --prefix scripts/hospital-acceptance run acceptance
+      - name: Report health and logs on failure
+        if: failure()
+        run: docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml logs --no-color --tail=100
+      - name: Remove the ephemeral runner stack
+        if: always()
+        run: docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml down --volumes
