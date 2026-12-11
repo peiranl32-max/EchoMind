@@ -38,3 +38,4 @@ docker-compose(1).yml
 
 deployment/local.settings.json
 .env.*
+!.env.example

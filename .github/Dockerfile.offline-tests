@@ -1,0 +1,18 @@
+FROM python:3.12-slim
+
+ENV ANONYMIZED_TELEMETRY=FALSE \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONPATH=/project \
+    PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+
+COPY requirements*.txt /tmp/requirements/
+RUN pip install --no-cache-dir \
+      -r /tmp/requirements/requirements-mcp.txt \
+      -r /tmp/requirements/requirements-agent-runtime.txt \
+      -r /tmp/requirements/requirements-langgraph.txt \
+      numpy==1.26.4 posthog==3.7.0 pytest==8.4.2 \
+    && pip check
+
+WORKDIR /project
+CMD ["sh", "-c", "python -m pytest -q -p no:cacheprovider tests deployment/test_manage.py && python -m evaluation.intent_benchmark"]

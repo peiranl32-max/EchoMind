@@ -1,19 +1,27 @@
 """Real native/graph dispatch and /chat observations; all SDK/storage are fake."""
 import asyncio
-import copy
 import json
-from pathlib import Path
-from types import SimpleNamespace as NS
 
 import pytest
 
 from agents.agent_orchestrator import AgentResponse, AgentType, RoutingDecision
 from core.intent_recognizer import IntentCategory
-from evaluation.routing_policy.journal import Journal, CURRENT
-from test_graph_orchestrator import make, install, request
+from evaluation.routing_policy.journal import CURRENT
+from test_graph_orchestrator import make, install, request as routing_request
 from test_billing_chat import chat_chain
 
-CHECKS=dict(task_completed=True,unsupported_policy=False,missed_request=False,reasked_known_fields=False)
+def load(directory):
+    decisions, outcomes = {}, {}
+    events = directory / 'events.jsonl'
+    if events.exists():
+        for line in events.read_text(encoding='utf-8').splitlines():
+            event = json.loads(line)
+            target = {'decision': decisions, 'outcome': outcomes}[event['kind']]
+            key = event['observation_id']
+            assert key not in target
+            target[key] = event
+    assert not (directory / 'feedback.jsonl').exists()
+    return decisions, outcomes
 
 
 @pytest.fixture
@@ -26,7 +34,7 @@ def observed(monkeypatch,tmp_path):
 @pytest.mark.parametrize('scenario',['single','multi','multi_routed','fallback','exception','clarify'])
 def test_actual_dispatch_observation_and_privacy(monkeypatch,observed,backend,scenario):
     o=make(monkeypatch,backend);calls=[];outcomes={}
-    req=request(message='登录401已解决，现在只问退款；订单号 EM_PRIVATE，电话13800000000',
+    req=routing_request(message='登录401已解决，现在只问退款；订单号 EM_PRIVATE，电话13800000000',
                 user_id='PRIVATE_USER',conv_id='PRIVATE_SESSION',context='PRIVATE_CONTEXT',
                 history=[{'role':'user','content':'PRIVATE_HISTORY'}])
     if scenario=='fallback':outcomes[AgentType.BILLING]=AgentResponse(AgentType.BILLING,'PRIVATE_FAILURE',False)
@@ -47,8 +55,8 @@ def test_actual_dispatch_observation_and_privacy(monkeypatch,observed,backend,sc
         with pytest.raises(RuntimeError,match='PRIVATE_SECRET_ERROR'):asyncio.run(run())
         result=None
     else:result=asyncio.run(run())
-    decisions,results,feedback=load(observed)
-    assert len(decisions)==len(results)==1 and not feedback
+    decisions,results=load(observed)
+    assert len(decisions)==len(results)==1
     decision=next(iter(decisions.values()));outcome=results[decision['observation_id']]
     if result is not None:assert result.routing_observation_id==decision['observation_id']
     assert outcome['sdk_attempts'] is None and outcome['token_usage'] is None
@@ -72,7 +80,7 @@ def test_actual_dispatch_observation_and_privacy(monkeypatch,observed,backend,sc
 def test_disabled_is_default_and_creates_no_journal(monkeypatch,tmp_path):
     monkeypatch.delenv('ECHOMIND_ROUTING_LOG_DIR',raising=False)
     o=make(monkeypatch,'native');install(o,{},[])
-    result=asyncio.run(o.run(request()))
+    result=asyncio.run(o.run(routing_request()))
     assert o._routing_journal is None and result.routing_observation_id is None
 
 
@@ -84,10 +92,10 @@ def test_journal_failure_does_not_change_response_or_invent_clarification(monkey
             raise OSError('PRIVATE_DISK_ERROR')
         return append(event,*args)
     monkeypatch.setattr(o._routing_journal,'append',failing)
-    result=asyncio.run(o.run(request()))
+    result=asyncio.run(o.run(routing_request()))
     assert result.response_complete and result.agent_type==AgentType.BILLING
     assert result.routing_observation_id is None and o._routing_journal.errors>=1
-    decisions,outcomes,_=load(observed)
+    decisions,outcomes=load(observed)
     assert not outcomes
     assert all(not x['clarification'] for x in decisions.values())
 
@@ -97,14 +105,14 @@ def test_unwritable_initialization_does_not_break_routing(monkeypatch,tmp_path):
     monkeypatch.setenv('ECHOMIND_ROUTING_LOG_DIR',str(path))
     o=make(monkeypatch,'native');install(o,{},[])
     assert o._routing_journal is None
-    assert asyncio.run(o.run(request())).response_complete
+    assert asyncio.run(o.run(routing_request())).response_complete
 
 
 @pytest.mark.parametrize('backend',['native','langgraph'])
 def test_concurrent_requests_have_independent_ids_and_single_pairs(monkeypatch,observed,backend):
     o=make(monkeypatch,backend);install(o,{},[])
-    async def run():return await asyncio.gather(*(o.run(request(request_id=f'r{i}')) for i in range(8)))
-    results=asyncio.run(run());decisions,outcomes,_=load(observed)
+    async def run():return await asyncio.gather(*(o.run(routing_request(request_id=f'r{i}')) for i in range(8)))
+    results=asyncio.run(run());decisions,outcomes=load(observed)
     assert len(decisions)==len(outcomes)==8
     assert {x.routing_observation_id for x in results}==set(decisions)
 
@@ -117,13 +125,13 @@ def test_cancellation_recorded_without_context_leak_or_replay(monkeypatch,observ
         async def pending(req):
             calls.append(1);started.set();await asyncio.Event().wait()
         o._pool[AgentType.BILLING][0].handle=pending
-        task=asyncio.create_task(o.run(request()))
+        task=asyncio.create_task(o.run(routing_request()))
         await asyncio.wait_for(started.wait(),5)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):await task
     asyncio.run(scenario())
     assert calls==[1] and CURRENT.get() is None
-    _,outcomes,_=load(observed)
+    _,outcomes=load(observed)
     row=next(iter(outcomes.values()))
     assert row['status']=='exception' and row['error_type']=='CancelledError'
 
@@ -133,44 +141,20 @@ def test_graph_preserves_library_error_for_self_raised_cancellation(monkeypatch,
     o=make(monkeypatch,'langgraph');install(o,{},[])
     async def cancel(req):raise asyncio.CancelledError()
     o._pool[AgentType.BILLING][0].handle=cancel
-    with pytest.raises(NodeCancelledError):asyncio.run(o.run(request()))
+    with pytest.raises(NodeCancelledError):asyncio.run(o.run(routing_request()))
     assert next(iter(load(observed)[1].values()))['error_type']=='NodeCancelledError'
 
 
-def recorded(monkeypatch,path,incomplete=False):
-    monkeypatch.setenv('ECHOMIND_ROUTING_LOG_DIR',str(path))
-    o=make(monkeypatch,'native')
-    value=AgentResponse(AgentType.BILLING,'fixture',True,response_complete=not incomplete,truncated=incomplete)
-    install(o,{AgentType.BILLING:value},[])
-    result=asyncio.run(o.run(request()))
-    return o._routing_journal,result.routing_observation_id
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-def test_actual_chat_returns_join_id_and_only_allowlisted_logs(observed_chat):
-    (send,*_),directory=observed_chat
+def test_actual_chat_returns_join_id_and_only_allowlisted_logs(observed, request):
+    # Resolve chat_chain only after observed sets the journal directory.
+    send, *_ = request.getfixturevalue('chat_chain')
     async def run():
         await send('我想退款，需要哪些信息？')
         _,body=await send('订单号是 #EM4001，支付金额99元，支付宝。')
         return body
     body=asyncio.run(run())
-    decisions,outcomes,_=load(directory)
+    decisions,outcomes=load(observed)
     assert len(decisions)==len(outcomes)==2
     assert body['routing_observation_id'] in outcomes
-    text=(directory/'events.jsonl').read_text(encoding='utf-8')
+    text=(observed/'events.jsonl').read_text(encoding='utf-8')
     assert all(x not in text for x in ('EM4001','支付宝','99元','billing_fields','raw_response_text'))
