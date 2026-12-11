@@ -1,0 +1,11 @@
+{
+  "name": "echomind-hospital-acceptance",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "acceptance": "node acceptance.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1"
+  }
+}

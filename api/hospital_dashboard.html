@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EchoMind 门诊预约</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3f6f4; --paper: #fff; --ink: #17342c; --muted: #4e655e;
+      --line: #d5e1da; --accent: #126045; --mint: #e7f4eb; --danger: #9c2928;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; }
+    h1, h2, h3, p, dl { margin: 0; }
+    h1 { font-size: clamp(29px, 5vw, 45px); line-height: 1.18; letter-spacing: -.045em; }
+    h2 { font-size: 20px; line-height: 1.4; }
+    h3 { font-size: 16px; }
+    small, .muted { color: var(--muted); }
+    a { color: var(--accent); text-underline-offset: 3px; }
+    .shell { width: min(1100px, calc(100% - 36px)); margin-inline: auto; }
+    header { background: var(--paper); border-bottom: 1px solid var(--line); }
+    header .shell { display: flex; justify-content: space-between; align-items: center; min-height: 62px; gap: 12px; }
+    header strong { font-size: 20px; }
+    main { padding: 38px 0 60px; }
+    .intro { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 24px; }
+    .intro p { margin-top: 8px; color: var(--muted); }
+    .tag { color: var(--accent); background: var(--mint); border-radius: 6px; padding: 3px 8px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+    .stack { display: grid; gap: 14px; min-width: 0; }
+    .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 20px; min-width: 0; }
+    .panel > h2 { margin-bottom: 12px; }
+    form { display: grid; gap: 10px; }
+    .filters { grid-template-columns: 1fr 1fr 1fr; align-items: end; }
+    label { display: grid; gap: 4px; font-size: 13px; font-weight: 650; min-width: 0; }
+    select, input, button { font: inherit; min-height: 42px; border-radius: 8px; }
+    select, input { width: 100%; min-width: 0; background: var(--paper); color: var(--ink); padding: 6px 9px; border: 1px solid #a5bbb0; }
+    button { background: var(--accent); color: white; padding: 6px 13px; border: 1px solid var(--accent); font-size: 14px; font-weight: 650; cursor: pointer; }
+    button.secondary { background: var(--paper); color: var(--accent); }
+    button:disabled { opacity: .65; cursor: default; }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+    .filters > button { grid-column: 1 / -1; justify-self: start; }
+    .lead { margin-bottom: 12px; }
+    #status { min-height: 1.6em; margin-top: 12px; color: var(--muted); }
+    #status.error { color: var(--danger); }
+    .slots { display: grid; gap: 8px; }
+    .slot { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; border: 1px solid var(--line); padding: 9px 12px; border-radius: 9px; }
+    .slot.chosen { background: var(--mint); border-color: #81b396; }
+    .slot strong { font-size: 17px; }
+    .slot small { margin-left: 8px; }
+    #alternatives { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+    #confirm-panel { background: var(--mint); border-radius: 9px; padding: 12px; margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #receipt { overflow-wrap: anywhere; }
+    #receipt .tag { margin-left: 8px; vertical-align: middle; }
+    #receipt-body p { margin: 5px 0; }
+    #receipt-body button { margin-top: 7px; margin-inline-end: 6px; }
+    #booking-history { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+    #booking-history-list { margin: 6px 0 0; padding-inline-start: 20px; }
+    #booking-history-list li + li { margin-top: 8px; }
+    #booking-history-list time { margin-inline-start: 8px; font-size: 13px; }
+    #reschedule-note { border-left: 3px solid var(--accent); padding-left: 10px; }
+    #context { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; padding: 10px; margin-bottom: 12px; border-radius: 8px; background: var(--mint); }
+    dt { font-size: 12px; color: var(--muted); }
+    dd { margin: 0; font-size: 14px; font-weight: 650; }
+    .follow-up { grid-template-columns: 1fr auto; align-items: end; }
+    #agent-response { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; }
+    #agent-message { margin-top: 6px; overflow-wrap: anywhere; }
+    details { margin-top: 8px; border: 1px solid var(--line); padding: 8px 10px; border-radius: 8px; overflow-wrap: anywhere; }
+    summary { cursor: pointer; font-weight: 650; }
+    details p { margin: 6px 0; }
+    #trace-list { margin: 6px 0; padding-left: 20px; }
+    @media (max-width: 760px) {
+      .layout { grid-template-columns: 1fr; }
+      main { padding-top: 28px; }
+      .intro { align-items: start; }
+    }
+    @media (max-width: 480px) {
+      .shell { width: calc(100% - 24px); }
+      .panel { padding: 14px; }
+      .intro { display: block; }
+      .intro > .tag { display: inline-block; margin-top: 8px; }
+      .filters { grid-template-columns: 1fr 1fr; }
+      .filters > label:last-of-type { grid-column: 1 / -1; }
+      #confirm-panel { align-items: start; flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+<header><div class="shell"><strong>EchoMind</strong><a href="/docs">API 文档</a></div></header>
+<main class="shell">
+  <div class="intro">
+    <div>
+      <h1>门诊预约</h1>
+      <p id="hospital">选择院区、科室和日期，查询模拟号源。</p>
+    </div>
+    <span class="tag">模拟挂号</span>
+  </div>
+
+  <div class="layout">
+    <div class="stack">
+      <section class="panel" aria-labelledby="search-title">
+        <h2 id="search-title">查找号源</h2>
+        <form id="search" class="filters">
+          <label>院区<select name="campus" required disabled></select></label>
+          <label>科室<select name="department" required disabled></select></label>
+          <label>就诊日期<input name="date" type="date" required disabled></label>
+          <button type="submit" disabled>查询号源</button>
+        </form>
+        <p id="status" role="status" aria-live="polite">正在载入预约目录…</p>
+      </section>
+
+      <section class="panel" id="results" aria-labelledby="slots-title" hidden>
+        <h2 id="slots-title" tabindex="-1">预约时段</h2>
+        <p id="results-label" class="lead muted"></p>
+        <div id="slots" class="slots"></div>
+        <section id="alternatives" aria-labelledby="alternatives-title" hidden>
+          <h3 id="alternatives-title">其他院区可选时段</h3>
+          <p class="lead muted">当前院区暂无余号。以下时段为同科室、同日期。</p>
+          <div id="alternative-slots" class="slots"></div>
+        </section>
+        <div id="confirm-panel" hidden>
+          <p id="selected"></p>
+          <button id="confirm" type="button">确认模拟预约</button>
+        </div>
+      </section>
+
+      <section class="panel" id="receipt" aria-labelledby="receipt-title" hidden>
+        <h2 id="receipt-title" tabindex="-1">模拟预约确认单<span id="receipt-status" class="tag"></span></h2>
+        <div id="receipt-body">
+          <p id="booked-slot"></p>
+          <p class="muted">预约编号 <span id="booking-id"></span></p>
+          <p id="reschedule-note" class="muted" hidden>改期中。新时段确认后，原时段才会释放。</p>
+          <button id="start-reschedule" type="button">改期</button>
+          <button id="exit-reschedule" type="button" class="secondary" hidden>退出改期</button>
+          <button id="cancel" type="button" class="secondary">取消预约</button>
+        </div>
+        <section id="booking-history" aria-labelledby="booking-history-title" hidden>
+          <h3 id="booking-history-title">预约操作记录</h3>
+          <ol id="booking-history-list"></ol>
+        </section>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="assistant-title">
+        <h2 id="assistant-title">预约助手</h2>
+        <dl id="context" aria-label="本次会话记住的条件">
+          <div><dt>记住的院区</dt><dd id="memory-campus">未选择</dd></div>
+          <div><dt>记住的科室</dt><dd id="memory-department">未选择</dd></div>
+          <div><dt>记住的日期</dt><dd id="memory-date">未选择</dd></div>
+        </dl>
+        <form id="chat" class="follow-up">
+          <label>变更条件或查询规则<input name="message" required maxlength="200" placeholder="例如 那改到明天" disabled></label>
+          <button type="submit" class="secondary" disabled>发送</button>
+        </form>
+        <p class="muted" style="margin-top:8px"><small>也可问「取消规则是什么」。请勿输入真实证件号、联系方式或病历。</small></p>
+        <div id="agent-response" aria-live="polite" hidden>
+          <span id="agent-name" class="tag"></span>
+          <p id="agent-message"></p>
+        </div>
+      </section>
+
+      <section class="panel" id="evidence" aria-labelledby="evidence-title" hidden>
+        <h2 id="evidence-title">指南依据</h2>
+        <div id="citations"></div>
+        <details id="trace" hidden>
+          <summary>查看执行记录</summary>
+          <ol id="trace-list"></ol>
+        </details>
+      </section>
+    </div>
+  </div>
+</main>
+<script>
+  const search = document.querySelector("#search");
+  const chat = document.querySelector("#chat");
+  const status = document.querySelector("#status");
+  const key = "echomind-hospital-session";
+  const rescheduleKey = key + ":reschedule";
+  const labels = { campus: new Map(), department: new Map(), date: new Map() };
+  const agents = {
+    navigation: "就诊导航助手", availability: "号源查询助手", booking: "预约办理助手",
+    navigation_agent: "就诊导航助手", schedule_agent: "号源查询助手",
+    availability_agent: "号源查询助手", booking_agent: "预约办理助手",
+    appointment_agent: "预约办理助手", cancel_agent: "预约变更助手"
+  };
+  const fields = { campus: "院区", department: "科室", date: "日期" };
+  const tools = {
+    update_context: "保存查号条件", search_slots: "查询模拟号源", select_slot: "记录所选时段",
+    search_alternative_slots: "查询其他院区同科室号源",
+    confirm_booking: "复查余号并确认预约", cancel_booking: "取消预约并释放号源",
+    reschedule_booking: "复查新余号并交换预约时段"
+  };
+
+  let state = null;
+  let resultContext = null;
+  let slots = [];
+  let alternativeSlots = [];
+  let busy = true;
+  let reschedule = null;
+
+  const byId = id => document.getElementById(id);
+  const text = (id, value) => { byId(id).textContent = value; };
+  const fieldLabel = (field, value) => labels[field].get(value) || value || "未选择";
+  const describe = slot =>
+    fieldLabel("campus", slot.campus) + " · " + fieldLabel("department", slot.department) + " · " +
+    slot.date + (slot.time ? " " + slot.time : "");
+  const historyTime = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+
+  function el(tag, value, className) {
+    const node = document.createElement(tag);
+    if (value !== undefined) node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function storedSession(value) {
+    try {
+      if (value) sessionStorage.setItem(key, value);
+      return sessionStorage.getItem(key);
+    } catch { return null; }
+  }
+
+  function rescheduleActive() {
+    return activeBooking() && reschedule?.booking_id === state.appointment.id &&
+      reschedule.original_slot_id === state.appointment.slot.id &&
+      reschedule.original_revision === state.appointment.revision;
+  }
+
+  function saveReschedule(next) {
+    reschedule = next;
+    try {
+      if (next) sessionStorage.setItem(rescheduleKey, JSON.stringify(next));
+      else sessionStorage.removeItem(rescheduleKey);
+    } catch { /* Storage may be disabled. */ }
+  }
+
+  function confirmCandidate() {
+    if (!state?.selected_slot) return null;
+    if (!activeBooking()) return state.selected_slot;
+    return rescheduleActive() && reschedule.slot_id === state.selected_slot.id ? state.selected_slot : null;
+  }
+
+  function announce(message, failed = false) {
+    status.textContent = message;
+    status.classList.toggle("error", failed);
+  }
+
+  async function request(path, method = "GET", body) {
+    const options = { method };
+    if (body !== undefined) {
+      options.headers = { "Content-Type": "application/json" };
+      options.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, options);
+    const data = await response.json();
+    if (!response.ok) {
+      const error = new Error(typeof data.detail === "string" ? data.detail : "请检查输入的院区、科室和日期。");
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  function activeBooking() {
+    return state?.appointment?.status === "confirmed";
+  }
+
+  function editedFilters() {
+    return resultContext && Object.keys(fields).some(field => search.elements[field].value !== resultContext[field]);
+  }
+
+  function renderControls() {
+    const disabled = busy || !state;
+    for (const field of Object.keys(fields)) search.elements[field].disabled = disabled;
+    for (const control of [search.querySelector("button"), ...chat.elements]) control.disabled = disabled;
+    for (const button of document.querySelectorAll("#slots button, #alternative-slots button")) {
+      button.disabled = disabled || (activeBooking() && !rescheduleActive()) ||
+        editedFilters() || button.dataset.available !== "true";
+    }
+    const candidate = confirmCandidate();
+    byId("confirm").disabled = disabled || !candidate || !!editedFilters() || candidate.remaining < 1;
+    byId("start-reschedule").disabled = disabled || !activeBooking();
+    byId("exit-reschedule").disabled = disabled;
+    byId("cancel").disabled = disabled || !activeBooking();
+  }
+
+  function renderBookingHistory(history) {
+    const titles = { confirm: "首次确认", reschedule: "改期", cancel: "取消" };
+    byId("booking-history").hidden = !history.length;
+    byId("booking-history-list").replaceChildren(...history.map(entry => {
+      const item = el("li");
+      item.dataset.action = entry.action;
+      const time = el("time", historyTime.format(new Date(entry.at)), "muted");
+      time.dateTime = entry.at;
+      item.append(el("strong", titles[entry.action]), time);
+      if (entry.from_slot) {
+        item.append(el("div", (entry.action === "cancel" ? "取消时段 " : "原时段 ") + describe(entry.from_slot)));
+      }
+      if (entry.to_slot) {
+        item.append(el("div", (entry.action === "reschedule" ? "新时段 " : "确认时段 ") + describe(entry.to_slot)));
+      }
+      return item;
+    }));
+  }
+
+  function renderState() {
+    for (const field of Object.keys(fields)) {
+      const value = state.context[field];
+      text("memory-" + field, fieldLabel(field, value));
+      if (value) search.elements[field].value = value;
+    }
+
+    const appointment = state.appointment;
+    byId("receipt").hidden = !appointment;
+    renderBookingHistory(appointment?.history || []);
+    if (appointment) {
+      text("receipt-status", activeBooking() ? "已确认" : "已取消");
+      text("booked-slot", describe(appointment.slot));
+      text("booking-id", appointment.id);
+      byId("start-reschedule").hidden = !activeBooking() || rescheduleActive();
+      byId("exit-reschedule").hidden = !rescheduleActive();
+      byId("reschedule-note").hidden = !rescheduleActive();
+      byId("cancel").hidden = !activeBooking() || rescheduleActive();
+    }
+
+    const candidate = confirmCandidate();
+    byId("results").hidden = !resultContext && !candidate;
+    text("results-label", resultContext ? describe(resultContext) : "上次选择的时段已从会话恢复。");
+    byId("slots").replaceChildren(...slots.map(slot => {
+      const row = el("div", undefined, "slot");
+      const information = el("div");
+      const booked = activeBooking() && state.appointment.slot.id === slot.id;
+      information.append(el("strong", slot.time), el("small", booked ? "本次已预约" :
+        slot.remaining > 0 ? "余号 " + slot.remaining : "已满"));
+      const chosen = candidate?.id === slot.id;
+      row.classList.toggle("chosen", chosen);
+      const button = el("button", chosen ? "已选择" : "选择时段", "secondary");
+      button.type = "button";
+      button.dataset.available = String(!booked && slot.remaining > 0);
+      button.setAttribute("aria-label", (chosen ? "已选择 " : "选择 ") + slot.time);
+      button.setAttribute("aria-pressed", String(chosen));
+      button.onclick = () => operate("select", { slot_id: slot.id });
+      row.append(information, button);
+      return row;
+    }));
+
+    byId("alternatives").hidden = !alternativeSlots.length || slots.some(slot => slot.remaining > 0);
+    byId("alternative-slots").replaceChildren(...alternativeSlots.map(slot => {
+      const row = el("div", undefined, "slot");
+      const info = el("div");
+      info.append(el("strong", fieldLabel("campus", slot.campus) + " · " + slot.time),
+        el("small", "余号 " + slot.remaining));
+      const button = el("button", "选择该时段", "secondary");
+      button.type = "button";
+      button.dataset.slotId = slot.id;
+      button.dataset.available = String(slot.remaining > 0 &&
+        !(activeBooking() && state.appointment.slot.id === slot.id));
+      button.setAttribute("aria-label", "选择 " + describe(slot));
+      button.onclick = () => selectAlternative(slot);
+      row.append(info, button);
+      return row;
+    }));
+
+    byId("confirm-panel").hidden = !candidate;
+    text("confirm", rescheduleActive() ? "确认改期" : "确认模拟预约");
+    if (candidate) text("selected", (rescheduleActive() ? "新时段 " : "已选 ") + describe(candidate));
+    renderControls();
+  }
+
+  function renderEvidence(result) {
+    const docs = result.citations || [];
+    const trace = result.trace || [];
+    byId("agent-response").hidden = !result.message;
+    text("agent-name", agents[result.agent] || result.agent || "预约助手");
+    text("agent-message", result.message || "");
+    byId("evidence").hidden = !(docs.length || trace.length);
+    byId("trace").hidden = !trace.length;
+    byId("citations").replaceChildren(...docs.map(doc => {
+      const reference = el("details");
+      const link = el("a", "查看来源 " + doc.id);
+      link.href = "/guides/" + encodeURIComponent(doc.id);
+      link.target = "_blank";
+      link.rel = "noopener";
+      reference.append(el("summary", doc.title), el("p", doc.text), link);
+      return reference;
+    }));
+    byId("trace-list").replaceChildren(...trace.map(item => {
+      const stage = {
+        route: () => "角色路由 · " + (agents[item.agent] || item.agent) + (item.runtime ? " · EchoMind AgentOrchestrator" : ""),
+        memory: () => "会话记忆 · " + (item.changed_fields.map(field => fields[field] || field).join("、") || "沿用已确认条件"),
+        retrieve: () => "指南检索 · " + (item.backend === "chromadb" ? "ChromaDB · " : "") + (item.source_ids.join("、") || "无引用"),
+        tool: () => "工具调用 · " + (tools[item.name] || item.name),
+        protocol: () => "输出校验 · " + item.status,
+        working_memory: () => "Redis 工作记忆 · " + (item.status === "ok" ? "读取 " + item.prior_turns + " 轮历史" : "暂不可用")
+      };
+      return el("li", stage[item.stage] ? stage[item.stage]() : item.stage);
+    }));
+  }
+
+  async function operate(action, body) {
+    if (busy || !state) return;
+    busy = true;
+    renderControls();
+    announce("正在处理…");
+    try {
+      const result = await request("/sessions/" + state.session_id + "/" + action, "POST", body);
+      const changed = Object.keys(fields).some(field => state.context[field] !== result.context[field]);
+      if (action === "reschedule") {
+        slots = [];
+        alternativeSlots = [];
+        resultContext = null;
+      } else if (action === "search" || result.slots.length || changed) {
+        slots = result.slots;
+        alternativeSlots = result.alternative_slots || [];
+        resultContext = Object.values(result.context).every(Boolean) ? { ...result.context } : null;
+      } else {
+        const affected = result.selected_slot || result.appointment?.slot;
+        if (affected) slots = slots.map(slot => slot.id === affected.id ? affected : slot);
+      }
+      state = result;
+      if (action === "reschedule" || action === "cancel" || (reschedule && !rescheduleActive())) {
+        saveReschedule(null);
+      } else if (action === "select" && rescheduleActive()) {
+        saveReschedule({ ...reschedule, slot_id: result.selected_slot.id });
+      } else if (rescheduleActive() && !result.selected_slot) {
+        saveReschedule({ ...reschedule, slot_id: null });
+      }
+      renderState();
+      renderEvidence(result);
+      announce(action === "select" && rescheduleActive() ? "已选新时段。原预约仍有效，请核对后确认改期。" : result.message);
+      if (action === "chat") chat.reset();
+      if (action === "search" && resultContext) byId("slots-title").focus();
+      if (["confirm", "cancel", "reschedule"].includes(action)) byId("receipt-title").focus();
+      return result;
+    } catch (error) {
+      if (action === "reschedule") await recoverReschedule(body, error);
+      else announce(error.status ? error.message : "无法读取操作结果。请检查服务连接后再试。", true);
+    } finally {
+      busy = false;
+      renderControls();
+    }
+  }
+
+  async function selectAlternative(slot) {
+    const { campus, department, date } = slot;
+    const result = await operate("search", { campus, department, date });
+    if (!result) return;
+    if (result.slots.some(candidate => candidate.id === slot.id && candidate.remaining > 0)) {
+      await operate("select", { slot_id: slot.id });
+    } else {
+      announce("该时段已无余号，请查看最新号源。", true);
+    }
+  }
+
+  async function recoverReschedule(body, error) {
+    try {
+      state = await request("/sessions/" + state.session_id);
+      slots = [];
+      alternativeSlots = [];
+      resultContext = null;
+      if (rescheduleActive()) {
+        saveReschedule({ ...reschedule, slot_id: null });
+        renderState();
+        const detail = error.status && error.message ? error.message : "改期未完成。";
+        announce(detail.includes("原预约仍有效") ? detail :
+          detail + " 原预约仍有效。请重新查询号源并选择新时段。", true);
+      } else {
+        saveReschedule(null);
+        renderState();
+        const changed = activeBooking() && state.appointment.id === body.booking_id &&
+          state.appointment.slot.id === body.slot_id;
+        announce(changed ? "已更新预约确认单。" : "预约状态已更新，请查看确认单。");
+      }
+    } catch {
+      saveReschedule(null);
+      renderState();
+      state = null;
+      announce("暂时无法核对改期结果。请刷新页面查看预约状态。", true);
+    }
+  }
+
+  search.addEventListener("input", renderControls);
+  search.addEventListener("submit", event => {
+    event.preventDefault();
+    operate("search", Object.fromEntries(new FormData(search)));
+  });
+  chat.addEventListener("submit", event => {
+    event.preventDefault();
+    operate("chat", Object.fromEntries(new FormData(chat)));
+  });
+  byId("start-reschedule").onclick = () => {
+    if (busy || !activeBooking()) return;
+    saveReschedule({
+      booking_id: state.appointment.id,
+      original_slot_id: state.appointment.slot.id,
+      original_revision: state.appointment.revision,
+      slot_id: null
+    });
+    renderState();
+    announce("请选择新的就诊条件并查询号源。原预约仍有效。");
+    search.elements.date.focus();
+  };
+  byId("exit-reschedule").onclick = () => {
+    saveReschedule(null);
+    renderState();
+    announce("已退出改期，原预约仍有效。");
+    byId("start-reschedule").focus();
+  };
+  byId("confirm").onclick = () => {
+    const candidate = confirmCandidate();
+    if (!candidate) return;
+    if (rescheduleActive()) {
+      operate("reschedule", {
+        booking_id: reschedule.booking_id,
+        original_slot_id: reschedule.original_slot_id,
+        original_revision: reschedule.original_revision,
+        slot_id: candidate.id
+      });
+    } else {
+      operate("confirm", { slot_id: candidate.id });
+    }
+  };
+  byId("cancel").onclick = () => operate("cancel", { booking_id: state.appointment.id });
+
+  async function initialize() {
+    try {
+      const catalog = await request("/catalog");
+      text("hospital", catalog.hospital + " · 查询号源并管理模拟预约。");
+      for (const [field, items] of [["campus", catalog.campuses], ["department", catalog.departments]]) {
+        for (const item of items) labels[field].set(item.id, item.name);
+        search.elements[field].replaceChildren(...items.map(item => new Option(item.name, item.id)));
+      }
+      Object.assign(search.elements.date, { min: catalog.today, max: catalog.latest_date, value: catalog.today });
+      const previous = storedSession();
+      if (previous) {
+        try {
+          state = await request("/sessions/" + encodeURIComponent(previous));
+        } catch (error) {
+          if (error.status !== 404) throw error;
+        }
+      }
+      if (!state) state = await request("/sessions", "POST");
+      storedSession(state.session_id);
+      try { reschedule = JSON.parse(sessionStorage.getItem(rescheduleKey)); }
+      catch { reschedule = null; }
+      if (!rescheduleActive()) saveReschedule(null);
+      renderState();
+      announce("");
+    } catch {
+      announce("无法载入预约页面。请检查服务连接后刷新。", true);
+    } finally {
+      busy = false;
+      renderControls();
+    }
+  }
+
+  initialize();
+</script>
+</body>
+</html>

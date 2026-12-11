@@ -1,0 +1,254 @@
+"""Specialist routing and cited administrative guidance for the booking demo."""
+
+import hashlib
+import logging
+import math
+import re
+from dataclasses import dataclass
+
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Guide:
+    title: str
+    text: str
+    keywords: tuple[str, ...]
+
+    def citation(self, guide_id: str) -> dict:
+        return {
+            "id": guide_id,
+            "title": self.title,
+            "text": self.text,
+            "source": "EchoMind 模拟医院预约指南 v1",
+            "href": f"/guides/{guide_id}",
+        }
+
+
+_GUIDES = {
+    "navigation": Guide(
+        "院区与科室选择",
+        "请先从演示列表选择院区、科室和日期，再查询该组合的号源。相同科室在不同院区的号源分别展示。",
+        ("院区", "科室", "哪里", "东院", "西院"),
+    ),
+    "availability": Guide(
+        "号源查询与余量",
+        "号源由模拟预约服务按院区、科室和日期查询。查询结果展示当时余量，确认时会再次核验。"
+        "满号时请换一个可用时段，或更换日期后重新查询。",
+        ("查号", "查询号源", "号源", "余号", "余量", "有号", "满号", "时段", "可约", "改到"),
+    ),
+    "booking": Guide(
+        "选择时段与确认",
+        "选择时段后，请核对院区、科室、日期和时段，再点击确认预约。"
+        "预约状态和预约编号由模拟预约服务返回。",
+        ("确认", "提交", "预约成功", "已预约", "预约编号", "挂号"),
+    ),
+    "reschedule": Guide(
+        "已确认预约改期",
+        "在已确认预约的卡片点击改期，查询并选择新时段，再确认改期。新时段确认成功后，系统才释放原时段。"
+        "新时段已满时，原预约继续有效，可以重新查号和选择。",
+        ("改期", "改约", "更改预约"),
+    ),
+    "cancel": Guide(
+        "取消已确认预约",
+        "在已确认的预约卡片点击取消预约。模拟预约服务会更新该笔预约的状态并释放号源，"
+        "结果以预约卡片更新后的状态为准。取消后可按当前余量重新选择时段。",
+        ("取消", "退号", "撤销", "不去了"),
+    ),
+    "visit": Guide(
+        "初诊与演示须知",
+        "本演示使用模拟医院、模拟号源和模拟预约。通过预约确认单核对院区、科室和时段。"
+        "请勿输入真实身份证号、联系方式或病历信息。",
+        ("初诊", "复诊", "报到", "准备", "证件", "身份证", "医保", "材料", "须知", "病历"),
+    ),
+    "scope": Guide(
+        "就诊导航范围",
+        "请先在列表中选择科室。演示提供院区、科室与预约流程导航，科室选择由就诊人或医院专业人员决定。",
+        ("挂什么科", "挂哪个科", "选哪个科", "看什么科", "看哪个科", "分诊", "症状", "诊断"),
+    ),
+}
+
+_AGENT_NAMES = {
+    "navigation": "navigation",
+    "availability": "availability",
+    "booking": "booking",
+    "cancel": "booking",
+    "reschedule": "booking",
+}
+
+_INFORMATIONAL = ("怎么", "如何", "流程", "规则", "条件", "可以吗", "能不能", "需要什么", "须知")
+_CANCEL = ("取消", "退号", "撤销预约", "不去了")
+_AVAILABILITY = ("查号", "号源", "有号", "余号", "满号", "余量", "可约", "可用时段", "预约时间", "放号")
+_BOOKING = ("确认", "提交预约", "帮我预约", "我要预约", "我要挂号", "现在挂号", "已经预约")
+
+
+def route_intent(message: str) -> str:
+    """Route narrowly while keeping requests for instructions on the navigation path."""
+    text = "".join(message.split())
+    if any(word in text for word in _GUIDES["scope"].keywords):
+        return "navigation"
+    how_to = any(word in text for word in _INFORMATIONAL)
+    if any(word in text for word in _GUIDES["reschedule"].keywords):
+        return "reschedule"
+    if any(word in text for word in _CANCEL):
+        return "navigation" if how_to else "cancel"
+    if any(word in text for word in _AVAILABILITY):
+        return "availability"
+    if any(word in text for word in _BOOKING):
+        return "navigation" if how_to else "booking"
+    return "navigation"
+
+
+def guide_documents() -> list[dict]:
+    return [guide.citation(guide_id) for guide_id, guide in _GUIDES.items()]
+
+
+def get_guide(guide_id: str) -> dict | None:
+    guide = _GUIDES.get(guide_id)
+    return guide.citation(guide_id) if guide else None
+
+
+def retrieve_guidance(message: str, intent: str = "navigation") -> list[dict]:
+    """Retrieve the most relevant versioned snippets, with an intent-specific anchor."""
+    text = "".join(message.split())
+    if any(word in text for word in _GUIDES["scope"].keywords):
+        return [_GUIDES["scope"].citation("scope")]
+
+    # Only the standalone demo uses lexical ranking.
+    scores = {
+        guide_id: sum(len(word) for word in guide.keywords if word in text)
+        for guide_id, guide in _GUIDES.items()
+        if guide_id != "scope"
+    }
+    primary = intent if intent in ("booking", "cancel", "availability", "reschedule") else max(scores, key=scores.get)
+    ranked = sorted(scores, key=scores.get, reverse=True)
+    related = [guide_id for guide_id in ranked if scores[guide_id] and guide_id != primary]
+    return [_GUIDES[guide_id].citation(guide_id) for guide_id in [primary, *related[:1]]]
+
+
+def grounded_advice(message: str, intent: str | None = None) -> dict:
+    """The three specialist paths ground their response in retrieved source text."""
+    intent = intent or route_intent(message)
+    citations = retrieve_guidance(message, intent)
+    return {
+        "agent": _AGENT_NAMES.get(intent, "navigation"),
+        "answer": citations[0]["text"],
+        "citations": citations,
+    }
+
+
+class HospitalGuideUnavailable(RuntimeError):
+    """The hospital corpus did not return a usable guide."""
+
+
+class HospitalGuideEmbedding:
+    """Compact local Chinese-friendly embeddings for the six simulated guides."""
+
+    def __call__(self, input: list[str]):
+        import numpy as np
+
+        # shortcut: hashed character features need no model download; use a multilingual model for a larger corpus.
+        vectors = []
+        for text in input:
+            vector = [0.0] * 2048
+            for word in re.findall(r"[^\W_]+", text.lower()):
+                for length in (1, 2, 3):
+                    for start in range(len(word) - length + 1):
+                        grams = word[start:start + length].encode("utf-8")
+                        bucket = int.from_bytes(hashlib.blake2b(grams, digest_size=4).digest(), "big")
+                        sign = -1 if bucket & (1 << 31) else 1
+                        vector[bucket % len(vector)] += sign * length ** 2
+            norm = math.sqrt(sum(value * value for value in vector)) or 1.0
+            vectors.append(np.asarray(vector, dtype=np.float32) / norm)
+        return vectors
+
+
+def _indexed_text(guide: Guide) -> str:
+    keywords = " ".join(guide.keywords)
+    return f"{guide.title}\n{guide.text}\n{keywords} {keywords}"
+
+
+class HospitalGuideSearch:
+    """Use EchoMind's Chroma document and query path with a separate guide corpus."""
+
+    COLLECTION_NAME = "echomind_hospital_guides_v1"
+
+    def __init__(self, knowledge_base):
+        self.knowledge_base = knowledge_base
+
+    @classmethod
+    def open(cls, path=None, *, host=None, port=8000):
+        import chromadb
+
+        from echomind_tools.knowledge_base import KnowledgeBase
+
+        settings = chromadb.Settings(anonymized_telemetry=False)
+
+        class HospitalKnowledgeBase(KnowledgeBase):
+            # Own this collection and seed only the simulated guides.
+            COLLECTION_NAME = cls.COLLECTION_NAME
+
+            def __init__(self):
+                if host:
+                    self._client = chromadb.HttpClient(host=host, port=port, settings=settings)
+                    self._client.heartbeat()
+                elif path is not None:
+                    self._client = chromadb.PersistentClient(path=str(path), settings=settings)
+                else:
+                    raise ValueError("Provide the hospital Chroma host or a dedicated local path.")
+                self._use_server = bool(host)
+                self._collection = self._client.get_or_create_collection(
+                    name=self.COLLECTION_NAME,
+                    metadata={"hnsw:space": "cosine", "description": "EchoMind simulated hospital guides v1"},
+                    embedding_function=HospitalGuideEmbedding(),
+                )
+
+        knowledge_base = HospitalKnowledgeBase()
+        knowledge_base.add_documents([
+            {"title": guide.title, "content": _indexed_text(guide)}
+            for guide in _GUIDES.values()
+        ])
+        return cls(knowledge_base)
+
+    def retrieve(self, message: str, intent: str = "navigation") -> list[dict]:
+        short_message = "".join(message.split())
+        scope = _GUIDES["scope"]
+        anchor = ("scope" if any(word in short_message for word in scope.keywords)
+                  else intent if intent in ("availability", "booking", "cancel", "reschedule") else None)
+        if anchor is None and not any(
+            keyword in short_message for guide in _GUIDES.values() for keyword in guide.keywords
+        ):
+            anchor = "navigation"
+        query = (_indexed_text(_GUIDES[anchor]) if anchor else
+                 re.sub(r"请问|能不能|可不可以|能否|怎么|如何|需要|什么|[吗呢嘛]", " ", message).strip() or message)
+        try:
+            results = self.knowledge_base.search(query, top_k=len(_GUIDES))
+        except Exception as exc:
+            logger.warning("Hospital Chroma query failed (%s)", type(exc).__name__)
+            raise HospitalGuideUnavailable("暂时无法读取挂号指南。") from exc
+
+        canonical = {(guide.title, _indexed_text(guide)): guide_id for guide_id, guide in _GUIDES.items()}
+        ids = list(dict.fromkeys(
+            guide_id for result in results
+            if (guide_id := canonical.get((result.get("title"), result.get("content")))) is not None
+        ))
+        if anchor:
+            if anchor not in ids:
+                raise HospitalGuideUnavailable("未找到对应的挂号指南。")
+            ids = [anchor]
+        else:
+            ids = [guide_id for guide_id in ids if guide_id != "scope"][:1]
+        if not ids:
+            raise HospitalGuideUnavailable("未找到可核验的挂号指南。")
+        return [_GUIDES[guide_id].citation(guide_id) for guide_id in ids]
+
+    def advice(self, message: str, intent: str | None = None) -> dict:
+        intent = intent or route_intent(message)
+        citations = self.retrieve(message, intent)
+        return {
+            "agent": _AGENT_NAMES[intent],
+            "answer": citations[0]["text"],
+            "citations": citations,
+            "retrieval_backend": "chromadb",
+        }

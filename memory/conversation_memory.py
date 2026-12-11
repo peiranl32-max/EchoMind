@@ -27,6 +27,8 @@ from anthropic import AsyncAnthropic
 
 from core.llm_utils import extract_text_content
 
+from memory.working_memory import append_turn, read_turns, working_key
+
 logger = logging.getLogger(__name__)
 
 
@@ -147,13 +149,12 @@ class MemoryManager:
         key = self._wm_key(user_id, conv_id)
 
         # 追加到 Redis 列表（左推，最新在前）
-        await self._redis.lpush(key, json.dumps({
+        await append_turn(self._redis, key, {
             "role":      msg.role.value,
             "content":   msg.content,
             "ts":        msg.timestamp.isoformat(),
             "metadata":  msg.metadata,
-        }))
-        await self._redis.expire(key, 86400)  # 24h TTL
+        })
 
         # 超过压缩阈值时触发压缩
         if await self._redis.llen(key) >= self.COMPRESS_AT:#在源码中，COMPRESS_AT配置为15
@@ -304,10 +305,8 @@ class MemoryManager:
 
     async def _get_working_memory(self, user_id: str, conv_id: str) -> List[Message]:
         key  = self._wm_key(user_id, conv_id)
-        raws = await self._redis.lrange(key, 0, self.WORKING_MAX - 1)
         msgs = []
-        for raw in reversed(raws):  # Redis lpush 最新在前，reversed 还原时序
-            d = json.loads(raw)
+        for d in await read_turns(self._redis, key, self.WORKING_MAX):
             msgs.append(Message(
                 role=MsgRole(d["role"]),
                 content=d["content"],
@@ -379,7 +378,7 @@ class MemoryManager:
 
     @staticmethod
     def _wm_key(user_id: str, conv_id: str) -> str:
-        return f"wm:{user_id}:{conv_id}"
+        return working_key(user_id, conv_id)
 
     @staticmethod
     def _summary_key(user_id: str, conv_id: str) -> str:

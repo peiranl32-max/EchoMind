@@ -1,0 +1,58 @@
+name: echomind-hospital-demo
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: ["booking-redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+  chroma:
+    image: chromadb/chroma:0.5.23
+    environment:
+      IS_PERSISTENT: "TRUE"
+      ANONYMIZED_TELEMETRY: "FALSE"
+      PERSIST_DIRECTORY: /chroma/chroma
+    volumes: ["booking-chroma:/chroma/chroma"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/heartbeat', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    image: ${ECHOMIND_HOSPITAL_IMAGE:-echomind-hospital-demo:local}
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile.hospital-demo
+    working_dir: /source
+    entrypoint: ["python", "-B", "-m", "uvicorn", "api.hospital_demo:create_integrated_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      ECHOMIND_HOSPITAL_REDIS_URL: redis://redis:6379/0
+      ECHOMIND_HOSPITAL_CHROMA_HOST: chroma
+      ECHOMIND_HOSPITAL_CHROMA_PORT: "8000"
+      ANONYMIZED_TELEMETRY: "FALSE"
+      PYTHONPATH: /source
+    volumes:
+      - ../api:/source/api:ro
+      - ../agents:/source/agents:ro
+      - ../core:/source/core:ro
+      - ../memory:/source/memory:ro
+      - ../evaluation:/source/evaluation:ro
+      - ../echomind_tools:/source/echomind_tools:ro
+      - ../workflows:/source/workflows:ro
+    ports: ["127.0.0.1:${ECHOMIND_HOSPITAL_PORT:-8012}:8000"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  booking-redis:
+  booking-chroma:

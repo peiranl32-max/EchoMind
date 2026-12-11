@@ -1,0 +1,1 @@
+# Intentionally contains no credentials. Explicit --env-file prevents implicit .env loading.
