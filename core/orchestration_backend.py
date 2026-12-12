@@ -13,5 +13,5 @@ def graph_runner():
     try:
         from agents.graph_orchestrator import run_graph
     except ImportError as exc:
-        raise RuntimeError('LangGraph orchestration requires requirements-agent-runtime.txt') from exc
+        raise RuntimeError('LangGraph orchestration requires requirements/requirements-agent-runtime.txt') from exc
     return run_graph

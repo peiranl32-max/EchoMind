@@ -17,7 +17,7 @@ def server_parameters(*, chroma_host=None, chroma_port=None, hospital_guides=Fal
     try:
         from mcp import StdioServerParameters
     except ImportError as exc:
-        raise RuntimeError('Standard MCP requires requirements-mcp.txt') from exc
+        raise RuntimeError('Standard MCP requires requirements/requirements-mcp.txt') from exc
     # Do not inherit API keys, user history or arbitrary command configuration.
     env = {key: os.environ[key] for key in ('CHROMA_HOST', 'CHROMA_PORT') if key in os.environ}
     if chroma_host is not None:

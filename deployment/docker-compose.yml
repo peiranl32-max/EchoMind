@@ -4,8 +4,8 @@ services:
   echomind:
     image: ${ECHOMIND_IMAGE:-echomind-mcp:installed-20261117}
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: deployment/Dockerfile
       target: production
       args:
         ECHOMIND_INSTALL_MCP: "true"

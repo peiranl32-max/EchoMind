@@ -17,5 +17,5 @@ def make_agent_backend(sdk, name):
     try:
         from core.langchain_backend import LangChainAgentBackend
     except ImportError as exc:
-        raise RuntimeError('LangChain backend requires requirements-langchain.txt') from exc
+        raise RuntimeError('LangChain backend requires requirements/requirements-langchain.txt') from exc
     return LangChainAgentBackend(sdk)

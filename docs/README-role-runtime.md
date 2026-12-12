@@ -9,7 +9,7 @@ General、Billing、Technical 现在均可选择由真实 LangChain `create_agen
 在独立测试环境安装既有可选运行时：
 
 ```powershell
-python -m pip install -r requirements-agent-runtime.txt
+python -m pip install -r requirements/requirements-agent-runtime.txt
 $env:ECHOMIND_BILLING_EXECUTOR = 'langchain'
 $env:ECHOMIND_TECHNICAL_EXECUTOR = 'langchain'
 # 如需三类角色全部启用：
@@ -20,7 +20,7 @@ $env:ECHOMIND_GENERAL_EXECUTOR = 'langchain'
 
 `ECHOMIND_AGENT_BACKEND` 仍只控制原生循环中的模型接口层，不等于完整执行器开关。某角色executor=langchain时直接经过共用EchoMindChatModel；其他角色按各自开关执行。无需更换模型、基础URL或新增凭据变量。
 
-requirements-agent-runtime.txt未改变；继续使用已验证的LangChain1.4.10、langchain-core1.7.7、LangGraph1.2.22、Pydantic2.12.5与Anthropic SDK0.40.0。默认Docker镜像安装路径未改，旧镜像不一定包含完整运行时，不能只改环境变量就认为服务已迁移。
+requirements/requirements-agent-runtime.txt未改变；继续使用已验证的LangChain1.4.10、langchain-core1.7.7、LangGraph1.2.22、Pydantic2.12.5与Anthropic SDK0.40.0。默认Docker镜像安装路径未改，旧镜像不一定包含完整运行时，不能只改环境变量就认为服务已迁移。
 
 ## 执行链与职责
 

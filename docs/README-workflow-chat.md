@@ -13,12 +13,12 @@ POST /chat（带 workflow）→ 本机/启用检查 → 工作线程 → 独立 
 
 ## 启用与停用
 
-1. 在仓库根目录的独立 Python 环境中安装 `requirements-langgraph.txt`。
+1. 在仓库根目录的独立 Python 环境中安装 `requirements/requirements-langgraph.txt`。
 2. 在**已有隔离测试服务**启动前设置 `ECHOMIND_CHAT_WORKFLOW_DIR` 为一个全新、专用目录。
 3. 使用当前源码启动原 `api.main:app`，只绑定127.0.0.1、单worker。不要复用业务 Redis/Chroma 或业务 baseline。
 
 ```powershell
-python -m pip install -r requirements-langgraph.txt
+python -m pip install -r requirements/requirements-langgraph.txt
 $env:ECHOMIND_CHAT_WORKFLOW_DIR = 'C:/Users/60357/Documents/Codex/demo-runs/chat-workflow-001'
 # 只有完成原聊天服务的隔离配置后，才启动：
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8012 --workers 1

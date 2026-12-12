@@ -21,7 +21,7 @@ try {
 }
 ```
 
-DeepSeek 模式使用已有的私有密钥文件和 [挂号 DeepSeek 配置](../README-hospital-demo.md#deepseek-指南答复)。新开一轮，使用独立项目、端口和结果文件。显式传递 `--live`。
+DeepSeek 模式使用已有的私有密钥文件和 [挂号 DeepSeek 配置](../docs/README-hospital-demo.md#deepseek-指南答复)。新开一轮，使用独立项目、端口和结果文件。显式传递 `--live`。
 
 ```powershell
 $env:ECHOMIND_HOSPITAL_PORT = '8016'

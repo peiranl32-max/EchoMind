@@ -41,6 +41,8 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn('--env-file',args)
         self.assertTrue(args[args.index('--env-file')+1].endswith('compose.defaults'))
         self.assertIn('--quiet',args)
+        self.assertEqual(Path(args[args.index('--file')+1]),m.COMPOSE_FILE)
+        self.assertEqual(Path(args[args.index('--project-directory')+1]),m.COMPOSE_FILE.parent)
 
     def test_missing_credential_fails(self):
         with self.assertRaises(RuntimeError):m.environment(None,m.settings_from_container(container()),{})
@@ -107,9 +109,11 @@ class DeploymentTests(unittest.TestCase):
 
     def test_canonical_application_is_mcp_only_and_external_storage(self):
         import yaml
-        config=yaml.safe_load((m.ROOT/'docker-compose.yml').read_text(encoding='utf-8'))
+        config=yaml.safe_load(m.COMPOSE_FILE.read_text(encoding='utf-8'))
         self.assertEqual(set(config['services']),{'echomind'})
         app=config['services']['echomind']
+        self.assertEqual((m.COMPOSE_FILE.parent / app['build']['context']).resolve(),m.ROOT)
+        self.assertTrue((m.ROOT / app['build']['dockerfile']).is_file())
         self.assertNotIn('env_file',app);self.assertNotIn('depends_on',app)
         self.assertEqual(app['environment']['ECHOMIND_KNOWLEDGE_BACKEND'],'mcp-stdio')
         self.assertTrue(config['networks']['echomind-network']['external'])
