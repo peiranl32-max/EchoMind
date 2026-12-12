@@ -38,7 +38,7 @@
 在项目根目录的独立 Python 环境中安装：
 
 ```powershell
-python -m pip install -r requirements-langgraph.txt
+python -m pip install -r requirements/requirements-langgraph.txt
 ```
 
 普通 `api.main:app` 默认不启用此流程；显式设置 `ECHOMIND_CHAT_WORKFLOW_DIR` 后可启用聊天桥接，见新增说明。独立演示无需修改 .env、API Key 或已有 Compose，不要为本演示启动业务数据库。

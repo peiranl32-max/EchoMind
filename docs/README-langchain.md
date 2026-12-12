@@ -34,7 +34,7 @@ automatic LangSmith tracing are disabled for the application bridge.
 Use a separate environment for testing. From the project root:
 
 ```powershell
-python -m pip install -r requirements-langchain.txt
+python -m pip install -r requirements/requirements-langchain.txt
 $env:ECHOMIND_AGENT_BACKEND = "langchain"
 ```
 
@@ -48,13 +48,13 @@ startup error; there is no silent switch to native after an invocation fails.
 Optional Docker image build (builds an image only, does not start services):
 
 ```powershell
-docker build --build-arg ECHOMIND_INSTALL_LANGCHAIN=true --target production -t echomind:langchain .
+docker build --file deployment/Dockerfile --build-arg ECHOMIND_INSTALL_LANGCHAIN=true --target production -t echomind:langchain .
 ```
 
 Pass `ECHOMIND_AGENT_BACKEND=langchain` to a new isolated container using that
 image. Existing Compose does not automatically forward arbitrary host variables;
 an explicit container environment setting is required. Default Docker builds
-continue to install only requirements.txt. Do not reuse production storage or
+continue to install only requirements/requirements.txt. Do not reuse production storage or
 overwrite an evaluation baseline for an integration test.
 
 ## Offline verification

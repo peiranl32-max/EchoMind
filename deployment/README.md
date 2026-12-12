@@ -1,6 +1,6 @@
 # 统一应用部署
 
-项目根 `docker-compose.yml` 是唯一的应用部署定义，固定 MCP stdio，默认使用已安装并验证的 `echomind-mcp:installed-20261117`。只管理 EchoMind 应用，Redis、ChromaDB 和既有 Docker 网络视为外部基础设施，不因应用更新而重建。
+`deployment/docker-compose.yml` 是通用应用的部署定义，固定 MCP stdio，默认使用已安装并验证的 `echomind-mcp:installed-20261117`。只管理 EchoMind 应用，Redis、ChromaDB 和既有 Docker 网络视为外部基础设施，不因应用更新而重建。
 
 ## 日常操作
 
@@ -37,11 +37,11 @@ MCP 模式由 Compose 固定；模型、API 地址、Redis 连接及已用开关
 
 ## 构建与基础设施
 
-Dockerfile 默认 `ECHOMIND_INSTALL_MCP=true`，安装 requirements-mcp.txt 后执行 pip check。可选 `ECHOMIND_INSTALL_AGENT_RUNTIME=true` 才安装三个角色与 LangGraph 的完整运行时；原 `ECHOMIND_INSTALL_LANGCHAIN` 模型接口开关仍保留。部署时启用框架前须确保镜像含对应依赖。
+`deployment/Dockerfile` 默认启用 `ECHOMIND_INSTALL_MCP=true`，安装 `requirements/requirements-mcp.txt` 并运行 `pip check`。从仓库根目录构建时使用 `docker build --file deployment/Dockerfile --target production -t echomind:local .`。可选 `ECHOMIND_INSTALL_AGENT_RUNTIME=true` 才安装三个角色与 LangGraph 的完整运行时；原 `ECHOMIND_INSTALL_LANGCHAIN` 模型接口开关仍保留。部署时启用框架前须确保镜像含对应依赖。
 
 本轮直接复用已经安装、通过测试的镜像，没有重新解析并升级全部业务依赖。Dockerfile 构建分支已更新；未来需要重建时先准备新 tag 并验证，避免覆盖正在使用的安装镜像。镜像构建排除全部 data、日志、工作产物、旧 .bak 和本地部署设置。
 
-`compose.infrastructure.yml` 仅保存原基础服务定义作为参考，不是日常应用启动入口。原部署目录的 docker-compose.yml 已改成引用这里的唯一应用配置，不再含旧应用镜像和基础设施启动定义。直接运行 Compose 需要显式提供凭据和挂载变量，缺失时会在配置校验阶段失败；日常使用上述管理脚本，避免裸跑旧命令。
+`compose.infrastructure.yml` 仅保存原基础服务定义作为参考，不是日常应用启动入口。通用应用配置在本目录的 `docker-compose.yml`，依赖现有外部网络和存储。直接运行 Compose 需要显式提供凭据和挂载变量，缺失时会在配置校验阶段失败；日常使用上述管理脚本，避免裸跑旧命令。
 
 ## 验证范围
 

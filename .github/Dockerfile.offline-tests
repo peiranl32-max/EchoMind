@@ -6,7 +6,7 @@ ENV ANONYMIZED_TELEMETRY=FALSE \
     PYTHONPATH=/project \
     PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
 
-COPY requirements*.txt /tmp/requirements/
+COPY requirements/ /tmp/requirements/
 RUN pip install --no-cache-dir \
       -r /tmp/requirements/requirements-mcp.txt \
       -r /tmp/requirements/requirements-agent-runtime.txt \

@@ -16,5 +16,5 @@ def role_runner():
     try:
         from agents.langchain_runtime import run_agent
     except ImportError as exc:
-        raise RuntimeError('LangChain role executor requires requirements-agent-runtime.txt') from exc
+        raise RuntimeError('LangChain role executor requires requirements/requirements-agent-runtime.txt') from exc
     return run_agent

@@ -7,7 +7,9 @@ import sys
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
-SETTINGS = ROOT / 'deployment/local.settings.json'
+DEPLOYMENT = ROOT / 'deployment'
+COMPOSE_FILE = DEPLOYMENT / 'docker-compose.yml'
+SETTINGS = DEPLOYMENT / 'local.settings.json'
 PROJECT = 'echomind-mcp'
 APP = 'echomind-app'
 BACKUP = 'echomind-app-pre-compose-20261117'
@@ -67,9 +69,9 @@ def environment(container, settings, process_env=None):
 
 
 def compose_args(*args):
-    return ['compose', '--project-name', PROJECT, '--project-directory', str(ROOT),
-            '--env-file', str(ROOT/'deployment/compose.defaults'),
-            '--file', str(ROOT/'docker-compose.yml'), *args]
+    return ['compose', '--project-name', PROJECT, '--project-directory', str(DEPLOYMENT),
+            '--env-file', str(DEPLOYMENT / 'compose.defaults'),
+            '--file', str(COMPOSE_FILE), *args]
 
 
 def load_settings(container):

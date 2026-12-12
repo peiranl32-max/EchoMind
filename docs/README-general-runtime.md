@@ -9,7 +9,7 @@
 默认仍是原生执行器。仅在独立测试环境安装和启用：
 
 ```powershell
-python -m pip install -r requirements-agent-runtime.txt
+python -m pip install -r requirements/requirements-agent-runtime.txt
 $env:ECHOMIND_GENERAL_EXECUTOR = 'langchain'
 ```
 

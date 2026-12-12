@@ -33,9 +33,9 @@
 在独立测试环境、项目根目录中：
 
 ```powershell
-python -m pip install -r requirements-mcp.txt
+python -m pip install -r requirements/requirements-mcp.txt
 # 若还要开启已接入的 Agent/总编排框架，另装原有可选运行时：
-python -m pip install -r requirements-agent-runtime.txt -r requirements-langgraph.txt
+python -m pip install -r requirements/requirements-agent-runtime.txt -r requirements/requirements-langgraph.txt
 
 $env:ECHOMIND_KNOWLEDGE_BACKEND = 'mcp-stdio'
 $env:ECHOMIND_MCP_TIMEOUT_S = '10'

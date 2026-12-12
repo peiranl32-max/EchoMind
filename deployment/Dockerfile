@@ -15,7 +15,7 @@ ENV PYTHONUNBUFFERED=1 \
 # ── 阶段 2：安装 Python 依赖 ──────────────────────────────────────────────────
 FROM base AS dependencies
 
-COPY requirements.txt requirements-langchain.txt requirements-agent-runtime.txt requirements-langgraph.txt requirements-mcp.txt ./
+COPY requirements/ ./
 ARG ECHOMIND_INSTALL_MCP=true
 ARG ECHOMIND_INSTALL_LANGCHAIN=false
 ARG ECHOMIND_INSTALL_AGENT_RUNTIME=false

@@ -13,5 +13,5 @@ def general_runner():
     try:
         from agents.general_langchain import run_general
     except ImportError as exc:
-        raise RuntimeError('General LangChain executor requires requirements-agent-runtime.txt') from exc
+        raise RuntimeError('General LangChain executor requires requirements/requirements-agent-runtime.txt') from exc
     return run_general

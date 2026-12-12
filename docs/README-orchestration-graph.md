@@ -13,7 +13,7 @@ actor: select → invoke → 必要时 fallback General → finish
 
 ## 启用与回退
 
-在仓库根目录的独立环境安装可选依赖 `requirements-agent-runtime.txt`（LangGraph 1.2.22），然后在创建编排实例或启动服务前设置：
+在仓库根目录的独立环境安装可选依赖 `requirements/requirements-agent-runtime.txt`（LangGraph 1.2.22），然后在创建编排实例或启动服务前设置：
 
 ```powershell
 $env:ECHOMIND_ORCHESTRATOR_BACKEND = 'langgraph'
