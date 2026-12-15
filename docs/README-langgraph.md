@@ -46,7 +46,7 @@ python -m pip install -r requirements/requirements-langgraph.txt
 独立运行演示（存储和结果路径必须全新，已有结果不会覆盖）：
 
 ```powershell
-python -B -m examples.after_sales_demo --storage-dir ./demo-runs/run-001/store --output ./demo-runs/run-001/results.json
+python -B -m docs.examples.after_sales_demo --storage-dir ./demo-runs/run-001/store --output ./demo-runs/run-001/results.json
 ```
 
 这会执行补充字段、关闭并重开存储、模拟查询、模拟复核及重复提交验证。它不经过 `/chat`，不调用模型，也不是原评测集真实复测。

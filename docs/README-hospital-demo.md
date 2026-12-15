@@ -100,14 +100,14 @@ python -m pytest -q tests/test_hospital_demo.py tests/test_hospital_memory.py te
 集成版启动后，用 Node.js 20+ 安装一次浏览器验收依赖：
 
 ```powershell
-npm --prefix scripts/hospital-acceptance ci
-npm --prefix scripts/hospital-acceptance exec -- playwright install chromium
+npm --prefix tests/browser ci
+npm --prefix tests/browser exec -- playwright install chromium
 ```
 
 之后在仓库根目录用一条命令运行验收：
 
 ```powershell
-npm --prefix scripts/hospital-acceptance run acceptance
+npm --prefix tests/browser run acceptance
 ```
 
 验收覆盖对话改日期、改期成功、并发冲突保留原预约、关页恢复、取消释放号源及跨院区查号。验收使用独立会话，并清理本次创建的模拟预约。可设置 `ECHOMIND_HOSPITAL_URL` 指向隔离实例，使用 `ECHOMIND_HOSPITAL_EXPECT_PROVIDER=local` 或 `deepseek` 核对目标模式。浏览器流程应保持零模型调用。

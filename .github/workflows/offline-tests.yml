@@ -52,8 +52,8 @@ jobs:
           persist-credentials: false
       - name: Install locked Playwright and Chromium
         run: |
-          npm --prefix scripts/hospital-acceptance ci
-          npm --prefix scripts/hospital-acceptance exec -- playwright install --with-deps chromium
+          npm --prefix tests/browser ci
+          npm --prefix tests/browser exec -- playwright install --with-deps chromium
       - name: Start isolated simulated hospital
         run: |
           operator_token_file="$RUNNER_TEMP/hospital-browser-operator"
@@ -63,7 +63,7 @@ jobs:
           ECHOMIND_HOSPITAL_ADMIN_SECRET_PATH="$operator_token_file" docker compose --env-file deployment/compose.defaults \
             -f deployment/compose.hospital-demo.yml -f deployment/compose.hospital-operations.yml up --build -d --wait --wait-timeout 90
       - name: Run browser acceptance without model calls
-        run: npm --prefix scripts/hospital-acceptance run acceptance
+        run: npm --prefix tests/browser run acceptance
       - name: Replay persisted routing decisions
         run: |
           docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml \

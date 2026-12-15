@@ -23,9 +23,13 @@ data/.DS_Store
 
 config/grafana/
 config/nginx/ssl/
+deployment/config/grafana/
+deployment/config/nginx/ssl/
 
 # Runtime data and local deployment state must never enter images.
 data/
+docs/examples/knowledge/
+tests/browser/node_modules/
 outputs/
 work/
 deployment/local.settings.json
