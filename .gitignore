@@ -12,7 +12,6 @@ venv/
 
 # 数据目录
 data/*
-!data/demo_docs/
 logs/
 
 # IDE
