@@ -1,38 +1,37 @@
-# EchoMind
+# EchoRail
 
-在 EchoMind 的示例医院里，用户可以查模拟号源、确认预约，再试试改期时最后一个号被别人抢走会发生什么。
+An agent harness for reliable, stateful and observable multi-agent execution.
 
-## 演示什么
-
-- **找到时段。** 选择院区、科室和日期查号，或者接着问「明天下午还有号吗？」。
-- **确认并改期。** Redis 在同一个事务中核对原预约修订号和新时段余量。改期成功后占用新号、释放旧号。
-- **抢不到，原预约还在。** 让两个独立会话竞争最后一个号。新时段被抢满时，改期失败的会话保留原预约和原号源。
-- **看得到依据。** 问「怎么退号？」可打开答复引用的指南原文，查看经过校验的来源。
+如果用户点了「确认改期」，新号已经扣掉，服务却在保存回执前中断，重启后能否避免再改一次？EchoRail 把这类执行问题从业务代码中分离，用模拟门诊改期和客服账单核对验证同一套运行时。
 
 ## 技术路线
 
-**对话入口 → 意图识别 → 多 Agent 编排 → 指南检索或预约处理 → 页面呈现**
+**任务输入 → 角色上下文 → 模型决策 → 工具权限和审批 → 执行与回执 → 恢复或结束**
 
-- **对话与编排。** FastAPI 接收请求，规则、向量和可选的 DeepSeek 协助识别意图。LangGraph 分派导航、查号和预约办理角色，LangChain 执行角色工具。
-- **指南与引用。** 通过标准 MCP stdio 检索 ChromaDB 指南，核对引用编号和原文后展示。Skills 可按角色加载。
-- **预约与记忆。** Redis 保存会话条件，并在同一事务中更新预约与号源。历史摘要和画像供对话参考，预约变更由页面确认。
+- **预约改期**沿用 EchoMind 的预约事务。页面确认后才能改期，遇到回执丢失先核对预约 ID、修订号和变更记录。新号被抢走时保留原预约。
+- **客服核对**由字段角色提取订单和日期，再把必要信息交给只读账单角色。查到多条交易会提示复核，演示中没有退款工具。
+- **运行时**把决策、审批和回执分步写入 SQLite，按角色限制工具、步数和上下文。可离线检查轨迹、比较版本，全程无须重新执行工具。
 
-[架构与代码入口](docs/architecture.md)
+原挂号指南继续使用 LangGraph、LangChain、MCP 与 ChromaDB，集成版用 Redis 管理模拟预约。现阶段接入共享运行时的业务路径为改期和显式选择的模拟账单核对。普通对话、首次确认与取消保留 EchoMind 原有实现。[架构与接入范围](docs/architecture.md)
 
 ## 快速开始
 
-在装有 Docker 和 Compose 的环境里，从仓库根目录运行。
+在仓库根目录使用 Python 3.12 运行，无需第三方依赖或密钥。每次选择一个新目录。
 
 ```sh
-docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml up --build -d --wait
+python -B -m echorail demo .echorail/run-01 --config docs/examples/rail-policy.json
+python -B -m echorail replay .echorail/run-01/tasks.sqlite3 move
 ```
 
-打开 [本地演示](http://127.0.0.1:8012/)。默认使用模拟号源和确定性的本地模型接口，无需模型密钥。
+第一条命令运行两个确定性示例，并模拟一次人工确认。第二条只读回放改期记录。将 `move` 换为 `bill` 可查看客服角色交接。
 
 ## 怎么验证
 
-| 验收 | 怎么复现 |
+| 关注点 | 入口 |
 | --- | --- |
-| 回归集 | [20 个固定场景和 8 个留出场景](evaluation/hospital_eval.md)，检查回答、引用和预约状态 |
-| 浏览器验收 | [Playwright 命令](docs/README-hospital-demo.md#验证)，复现并发改期、满号保留原预约和取消释放号源 |
-| CI | [GitHub Actions](https://github.com/peiranl32-max/EchoMind/actions/workflows/offline-tests.yml)，运行断网测试和隔离浏览器验收 |
+| 故障注入与消融 | `python -B -m evaluation.echorail --repeat 3 --output rail-report.json` · [实验设计和结果](docs/echorail.md#五组对照) |
+| 审批、进程中断与回放 | [运行时契约和重启验收](docs/echorail.md) |
+| 预约网页 | [启动示例医院与浏览器验收](docs/README-hospital-demo.md) · [原挂号固定集和留出集](evaluation/hospital_eval.md) |
+| 持续集成 | [离线测试和集成浏览器验收配置](.github/workflows/offline-tests.yml) |
+
+以上命令使用模拟数据与确定性决策。实验展示特定故障下的执行行为，无法推断真实模型的回答质量或生产故障率。

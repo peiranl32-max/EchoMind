@@ -35,6 +35,7 @@ services:
       ECHOMIND_HOSPITAL_PUBLIC_SCHEDULE_ENABLED: ${ECHOMIND_HOSPITAL_PUBLIC_SCHEDULE_ENABLED:-false}
       ECHOMIND_HOSPITAL_ALERT_WEBHOOK: ${ECHOMIND_HOSPITAL_ALERT_WEBHOOK:-}
       ECHOMIND_HOSPITAL_ROUTING_LOG_DIR: ${ECHOMIND_HOSPITAL_ROUTING_LOG_DIR-/routing}
+      ECHORAIL_DIR: /rail
       ANONYMIZED_TELEMETRY: "FALSE"
       PYTHONPATH: /source
     volumes:
@@ -44,10 +45,12 @@ services:
       - ../memory:/source/memory:ro
       - ../monitor:/source/monitor:ro
       - ../evaluation:/source/evaluation:ro
+      - ../echorail:/source/echorail:ro
       - ../echomind_tools:/source/echomind_tools:ro
       - ../workflows:/source/workflows:ro
       - ../skills/hospital:/source/skills/hospital:ro
       - booking-routing:/routing
+      - booking-rail:/rail
     ports: ["127.0.0.1:${ECHOMIND_HOSPITAL_PORT:-8012}:8000"]
     depends_on:
       redis:
@@ -63,3 +66,4 @@ volumes:
   booking-redis:
   booking-chroma:
   booking-routing:
+  booking-rail:

@@ -6,6 +6,8 @@
 
 ## 启动集成版
 
+本分支的 Compose 通过 `ECHORAIL_DIR=/rail` 启用[改期执行与恢复](echorail.md)，本地执行日志保存在独立的 `booking-rail` 卷中。预约事实和余量由 Redis 事务决定。部署后可查看 `/health` 的 `harness` 字段。改期响应的 `harness` 摘要包含状态、步数、派发次数、核对次数及是否复用了已完成的变更。
+
 在 EchoMind 仓库根目录运行。Compose 会构建挂号服务依赖镜像，启动独立的 Redis 和 ChromaDB，并从当前项目加载挂号源码。首次构建需要访问镜像和 Python 包仓库，无需模型密钥。
 
 ```powershell
@@ -92,6 +94,8 @@ docker compose --env-file deployment/compose.defaults -f deployment/compose.hosp
 - 启用模拟运营后，可以从页面主动申请复核，也可以在对话说「抢号失败，帮我核对一下号源」。助手会补问缺少的院区、科室和日期。依赖临时失败时记录核对进度，可刷新后重试。操作员通过 `GET /operations/handoffs` 查看队列，以 `POST /operations/handoffs/{task_id}/review` 提交 `revision` 和 `decision`，用户刷新后可继续或查看终止状态。状态存在 Redis 中。复核只处理模拟行政任务，预约事务继续通过原按钮办理。
 
 ## 验证
+
+只验证本机的 EchoRail 改期流程时，在安装原 Web 依赖后，运行 `python -B -m echorail web --port 8012`。这会启动一个临时的内存模拟服务，关闭后不保留预约。按下方命令安装浏览器后，在另一终端运行 `npm --prefix tests/browser run acceptance -- --rail-only`。此子集检查日期追问、改期、重新打开页面、最后一个号被占用与取消。它不会验证 Redis、ChromaDB 或 MCP。下方默认命令仍要求完整集成版。
 
 ```powershell
 python -m pytest -q tests/test_hospital_demo.py tests/test_hospital_memory.py tests/test_hospital_eval.py tests/test_hospital_public_schedule.py tests/test_shenzhen_schedule.py

@@ -34,4 +34,6 @@ outputs/
 work/
 deployment/local.settings.json
 deployment/.runtime/
+.echorail/
+**/*.sqlite*
 *.bak

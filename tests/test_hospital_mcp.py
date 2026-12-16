@@ -1,6 +1,7 @@
 """Replay synthetic hospital guides over a real stdio MCP subprocess."""
 
 import asyncio
+import os
 import sys
 from pathlib import Path
 
@@ -38,7 +39,7 @@ asyncio.run(serve(HospitalGuideSearch(FrozenKnowledge()).search_handler))
     )
     root = Path(__file__).resolve().parents[1]
     params = StdioServerParameters(command=sys.executable, args=["-B", str(script)], cwd=root,
-                                   env={"PYTHONPATH": str(root)})
+                                   env={"PYTHONPATH": os.pathsep.join([str(root), *(p for p in sys.path if p)])})
 
     async def scenario():
         async with connect_stdio(params) as client:

@@ -128,9 +128,14 @@ def _memory_profile_key(request: Request):
 def create_app(booking: HospitalBooking | None = None, *, agents=None, working_redis=None, lifespan=None,
                long_memory=None, public_schedule=None, public_guides=None, skill_manager=None,
                runtime_status=None, alert_webhook=None, guide_by_id=get_guide, operations=None, model_config=None,
-               handoffs=None, profile_background=None) -> FastAPI:
+               handoffs=None, profile_background=None, rail_directory=None) -> FastAPI:
     service = booking if booking is not None else HospitalBooking()
     monitor = HospitalMonitor()
+    rail = None
+    if rail_directory:
+        from api.rail_booking import RailBooking
+
+        rail = RailBooking(service, rail_directory)
 
     @asynccontextmanager
     async def startup(app):
@@ -196,7 +201,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
 
     def result(state, intent, message=None, *, slots=None, alternative_slots=None, tools=(), question="",
                changed_fields=(), supporting_intents=(), plan_trace=None, admin_memory=None,
-               requested_daypart=None, profile_key=None, handoff=None):
+               requested_daypart=None, profile_key=None, handoff=None, harness=None):
         started = monotonic()
         if agents is None:
             advice = grounded_advice(question, intent)
@@ -228,6 +233,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
              "backend": "redis" if working_redis is not None else "in_memory"},
             *([plan_trace] if plan_trace else []),
             *response["trace"],
+            *([{"stage": "harness", **harness}] if harness else []),
             *({"stage": "tool", "name": tool} for tool in tools),
             *([{"stage": "handoff", "status": handoff["status"], "reason": handoff["reason"]}]
               if handoff else []),
@@ -262,6 +268,7 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
             "fallback_used": any(item.get("status") != "ok" for item in model_stages)
             or any(item.get("status") == "monitor_fallback" for item in trace),
             "trace": trace,
+            **({"harness": harness} if harness else {}),
             **({"handoff": handoff} if handoff else {}),
         }
 
@@ -347,6 +354,8 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
     @app.get("/health")
     def health():
         status = {"simulation": True, "mode": "integrated" if agents is not None else "offline"}
+        if rail is not None:
+            status["harness"] = "echorail"
         if getattr(agents, "chat_provider", None) == "deepseek":
             status["chat_provider"] = "deepseek"
             status.update(model_config or {})
@@ -618,12 +627,17 @@ def create_app(booking: HospitalBooking | None = None, *, agents=None, working_r
     @app.post("/sessions/{session_id}/reschedule")
     def reschedule(session_id: UUID, request: RescheduleInput, http_request: Request):
         profile_key = _memory_profile_key(http_request)
-        state = service.reschedule(
-            str(session_id), request.booking_id, request.slot_id, request.original_slot_id,
-            original_revision=request.original_revision,
-        )
+        harness = None
+        if rail is not None:
+            state, harness = rail.reschedule({"session_id": str(session_id), **request.model_dump()})
+        else:
+            state = service.reschedule(
+                str(session_id), request.booking_id, request.slot_id, request.original_slot_id,
+                original_revision=request.original_revision,
+            )
         return result(state, "reschedule", "模拟预约已改期，新时段已确认，原时段已释放。",
-                      tools=("reschedule_booking",), profile_key=profile_key)
+                      tools=() if harness and harness["replayed"] else ("reschedule_booking",),
+                      profile_key=profile_key, harness=harness)
 
     @app.post("/sessions/{session_id}/cancel")
     def cancel(session_id: UUID, request: CancelInput, http_request: Request):
@@ -839,6 +853,7 @@ def create_integrated_app() -> FastAPI:
         working_redis=working_redis, lifespan=lifespan, long_memory=long_memory,
         public_guides=public_guides, skill_manager=skills, runtime_status=stack_status,
         model_config=model_config, handoffs=handoffs, profile_background=profile_background,
+        rail_directory=os.getenv("ECHORAIL_DIR", "").strip() or None,
         alert_webhook=os.getenv("ECHOMIND_HOSPITAL_ALERT_WEBHOOK", "").strip(),
         guide_by_id=getattr(guides, "citation", get_guide),
         operations=create_operations_router(booking=booking, redis=working_redis,

@@ -18,8 +18,8 @@ from test_billing_chat import chat_chain
 def parameters():
     from mcp import StdioServerParameters
     return StdioServerParameters(command=sys.executable,
-        args=['-B','tests/mcp_fixture_server.py'], cwd='/project',
-        env={'PYTHONPATH':os.environ['PYTHONPATH'],'PYTHONDONTWRITEBYTECODE':'1'})
+        args=['-B','tests/mcp_fixture_server.py'], cwd=str(Path(__file__).resolve().parents[1]),
+        env={'PYTHONPATH':os.pathsep.join(p for p in sys.path if p),'PYTHONDONTWRITEBYTECODE':'1'})
 
 
 def test_real_sdk_initialize_discover_call_and_close(tmp_path):
@@ -34,7 +34,25 @@ def test_real_sdk_initialize_discover_call_and_close(tmp_path):
             (tmp_path/'mcp-wire-result.json').write_text(json.dumps(evidence,ensure_ascii=False),encoding='utf-8')
         assert not client.available
         pid=int((tmp_path/'server.pid').read_text(encoding='ascii'))
-        with pytest.raises(ProcessLookupError):os.kill(pid,0)
+        if sys.platform == "win32":
+            # os.kill(pid, 0) can terminate a live process on Windows. Only
+            # query its state, including the case where the handle is gone.
+            import pywintypes
+            import win32api
+            import win32con
+            import win32event
+            try:
+                process = win32api.OpenProcess(win32con.SYNCHRONIZE, False, pid)
+            except pywintypes.error as exc:
+                assert exc.winerror == 87  # ERROR_INVALID_PARAMETER, no such PID
+            else:
+                try:
+                    assert win32event.WaitForSingleObject(process, 0) == win32event.WAIT_OBJECT_0
+                finally:
+                    process.Close()
+        else:
+            with pytest.raises(ProcessLookupError):
+                os.kill(pid, 0)
     asyncio.run(scenario())
 
 
