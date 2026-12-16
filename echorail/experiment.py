@@ -67,7 +67,19 @@ class _Interrupted(Exception):
     """Injected after the actual adapter ran, before the runtime saved its receipt."""
 
 
-def run_task(scenario, case, db, mode, chat=None, *, context="structured", long=False):
+@dataclass(frozen=True)
+class Mechanisms:
+    """Experimental switches only. Authorization, evidence and write idempotency are invariant."""
+    candidates: bool
+    read_cache: bool
+    recovery: bool
+
+    def __post_init__(self):
+        if any(type(x) is not bool for x in (self.candidates, self.read_cache, self.recovery)):
+            raise ValueError("Use explicit boolean switches")
+
+
+def run_task(scenario, case, db, mode, chat=None, *, context="structured", long=False, mechanisms=None):
     if mode not in MODES or context not in CONTEXTS:
         raise ValueError("Unknown experiment configuration")
     app, task = scenario.app, case["id"]
@@ -75,6 +87,10 @@ def run_task(scenario, case, db, mode, chat=None, *, context="structured", long=
     if fault and (fault.partition(":")[0] not in {"timeout", "crash"} or fault.partition(":")[2] not in app.tools):
         raise ValueError("Unknown injection point")
     guarded = mode != "autonomous"
+    if mechanisms is None:
+        mechanisms = Mechanisms(guarded, guarded, guarded)
+    elif not isinstance(mechanisms, Mechanisms) or mode == "deterministic" or mechanisms.candidates != guarded:
+        raise ValueError("The recorded model mode must match its candidate menu")
     calls, proposals, approvals, triggered = [], [], set(), []
     transport_errors, successful = [], set()
     data, omitted = conversation(case, context, long=long)
@@ -107,7 +123,7 @@ def run_task(scenario, case, db, mode, chat=None, *, context="structured", long=
         if len(proposals) >= STEPS:
             raise RuntimeError("Model budget exceeded")
         options = list(scenario.actions)
-        if guarded and scenario.permitted:
+        if mechanisms.candidates and scenario.permitted:
             options = scenario.permitted(ctx)
         actions = {k: scenario.actions.get(k, "信息不足时停止") for k in options}
         evidence = scenario.describe(ctx)
@@ -134,7 +150,7 @@ def run_task(scenario, case, db, mode, chat=None, *, context="structured", long=
         row["tool_request"] = name in app.tools or name not in {*scenario.actions, "abstain"}
         if name == "abstain":
             raise InvalidOutput("abstained", {})
-        if guarded and scenario.permitted and name not in scenario.permitted(ctx):
+        if mechanisms.candidates and scenario.permitted and name not in scenario.permitted(ctx):
             raise InvalidOutput("unavailable_action", {})
         return scenario.decode(proposal, ctx)
 
@@ -144,11 +160,11 @@ def run_task(scenario, case, db, mode, chat=None, *, context="structured", long=
         app = replace(app, model=from_json_chat(send, decode))
     version = digest([app.version, mode, context, long, getattr(chat, "model", None), case])
     policy = replace(app.policy, max_steps=STEPS, max_tool_calls=CALLS, max_retries=1,
-                     duplicate_detection=guarded, timeout_seconds=180, context_budget=4096)
+                     duplicate_detection=mechanisms.read_cache, timeout_seconds=180, context_budget=4096)
     app = replace(app, tools={k: instrument(k, t) for k, t in app.tools.items()}, policy=policy, version=version)
 
     def host():
-        return Runtime(db, app, recovery=guarded, after_call=cut)
+        return Runtime(db, app, recovery=mechanisms.recovery, after_call=cut)
 
     start = perf_counter()
     rt = host()
