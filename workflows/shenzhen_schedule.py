@@ -15,7 +15,7 @@ _HOSPITAL_URL = "https://www.szszyy.cn"
 SOURCE_URL = f"{_HOSPITAL_URL}/VisitEnquiries/index.aspx"
 BOOKING_URL = f"{_HOSPITAL_URL}/HospitalRegister/index.aspx"
 _SCHEDULE_URL = f"{_HOSPITAL_URL}/Ajax/AjaxData.aspx"
-_USER_AGENT = "EchoMind/0.1 (+https://github.com/peiranl32-max/EchoMind)"
+_USER_AGENT = "EchoRail/0.1 (+https://github.com/peiranl32-max/echorail)"
 _FETCH_INTERVAL_SECONDS = 10
 # The official search covers today through seven days ahead in Shenzhen.
 _SHENZHEN = timezone(timedelta(hours=8), "Asia/Shanghai")
