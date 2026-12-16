@@ -78,6 +78,7 @@ class HospitalMonitor:
             "protocol": ("status", "response_complete", "stop_reason"),
             "model": ("agent", "purpose", "status", "stop_reason", "model_calls", "duration_ms"),
             "handoff": ("status", "reason"),
+            "harness": ("status", "steps", "tool_calls", "checks", "replayed"),
         }
         saved = [{"stage": item["stage"], **{
             key: item[key] for key in fields[item["stage"]] if key in item

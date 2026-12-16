@@ -1,0 +1,18 @@
+{
+  "hospital": {
+    "booking": {
+      "allowed_tools": ["read_booking", "reschedule_booking"],
+      "approval_required": ["reschedule_booking"],
+      "max_steps": 8,
+      "max_tool_calls": 5,
+      "timeout_seconds": 20,
+      "max_retries": 1,
+      "duplicate_detection": true,
+      "context_budget": 1024
+    }
+  },
+  "support": {
+    "fields": {"max_steps": 6, "max_tool_calls": 3},
+    "billing_lookup": {"max_tool_calls": 2, "context_budget": 1024}
+  }
+}

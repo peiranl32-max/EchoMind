@@ -29,6 +29,12 @@ build-image*.sh
 
 # ChromaDB 本地数据
 *.sqlite3
+*.sqlite
+*.sqlite3-*
+*.sqlite-*
+*.sqlite3.locks/
+*.sqlite.locks/
+.echorail/
 
 # 备份文件
 *~

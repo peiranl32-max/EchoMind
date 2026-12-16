@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { chromium } = require('playwright');
+const railOnly = process.argv.includes('--rail-only');
 
 const baseURL = new URL(process.env.ECHOMIND_HOSPITAL_URL || 'http://127.0.0.1:8012');
 const context = { campus: 'east', department: 'general' };
@@ -47,7 +48,18 @@ async function assertTimeline(page, actions) {
 }
 
 function assertIntegrated(report) {
+  if (railOnly || process.env.ECHORAIL_EXPECT_HARNESS === 'true') {
+    assert.equal(report.harness?.status, 'completed');
+    assert.equal(report.harness.tool_calls, 2);
+    assert.ok(report.trace.some(step => step.stage === 'harness'));
+  }
   const step = stage => report.trace.find(item => item.stage === stage);
+  if (railOnly) {
+    assert.equal(step('route').intent, 'reschedule');
+    assert.ok(report.citations.some(guide => guide.id === 'reschedule'));
+    assert.ok(report.trace.some(item => item.stage === 'tool' && item.name === 'reschedule_booking'));
+    return;
+  }
   assert.equal(step('route').runtime, 'echomind_agent_orchestrator');
   assert.equal(step('route').provider, 'local_deterministic');
   assert.equal(step('route').orchestration_backend, 'langgraph');
@@ -67,6 +79,12 @@ function assertIntegrated(report) {
 
 function checkProvider(health) {
   assert.equal(health.simulation, true);
+  if (railOnly) {
+    assert.equal(health.mode, 'offline');
+    assert.equal(health.harness, 'echorail');
+    assert.equal(health.chat_provider, undefined);
+    return 'offline';
+  }
   assert.equal(health.mode, 'integrated');
   assert.equal(health.stack?.knowledge, 'mcp-stdio');
   assert.ok(health.stack?.mcp_protocol_version, 'MCP handshake required');
@@ -138,7 +156,8 @@ async function main() {
     assert.deepEqual(followUp.context, { ...context, date: tomorrow });
     assert.equal(await patient.locator('input[type=date]').inputValue(), tomorrow);
     assert.ok(followUp.slots.length > 0 && followUp.slots.every(slot => slot.date === tomorrow));
-    assert.equal(followUp.trace.find(item => item.stage === 'working_memory').backend, 'redis');
+    if (railOnly) assert.equal(followUp.trace.find(item => item.stage === 'memory').backend, 'in_memory');
+    else assert.equal(followUp.trace.find(item => item.stage === 'working_memory').backend, 'redis');
     console.log('PASS: a follow-up date change keeps campus and department and refreshes the slots');
 
     const original = await book(patient, originalDate);
@@ -218,6 +237,11 @@ async function main() {
     await patient.close();
     const afterCancellation = await makePage(patientContext);
     assert.equal(await afterCancellation.page.getByRole('button', { name: '恢复预约', exact: true }).count(), 0);
+    if (railOnly) {
+      assert.deepEqual(pageErrors, []);
+      console.log('PASS: EchoRail offline browser subset (in-memory simulator, no integrated-stack assertions)');
+      return;
+    }
 
     const enableMemory = '启用跨会话记忆';
     const disableMemory = '清除并关闭跨会话记忆';

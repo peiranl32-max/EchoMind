@@ -225,6 +225,7 @@ app.add_middleware(
 
 # ── 请求/响应模型 ─────────────────────────────────────────────────────────────
 class ChatRequest(BaseModel):
+    rail_task_id: Optional[UUID] = None
     message:     str
     user_id:     str = "anonymous"
     conv_id:     Optional[str] = None
@@ -302,6 +303,9 @@ async def chat(req: ChatRequest, http_request: HTTPRequest):
     主对话接口。完整流程：
       记忆读取 → 意图识别 → Agent 路由 → 执行 → 记忆写入
     """
+    if req.rail_task_id is not None:
+        from api.rail_support import run_billing
+        return ChatResponse(**await run_billing(req, http_request.client))
     if req.workflow is not None:
         return ChatResponse(**await dispatch_workflow_chat(
             _workflow_service, req, http_request.client))
