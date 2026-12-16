@@ -74,8 +74,12 @@ class Journal:
 
     def result(self, task, role, ref):
         with self.connect() as db:
-            row = db.execute("SELECT payload FROM rail_results WHERE task=? AND role=? AND ref=?",
-                             (task, role, ref)).fetchone()
+            return self._read_result(db, task, role, ref)
+
+    @staticmethod
+    def _read_result(db, task, role, ref):
+        row = db.execute("SELECT payload FROM rail_results WHERE task=? AND role=? AND ref=?",
+                         (task, role, ref)).fetchone()
         if not row:
             raise KeyError(ref)
         value = json.loads(row[0])
@@ -119,7 +123,9 @@ class Journal:
                     raise ValueError("Event chain mismatch")
                 event["hash"] = previous = signature
                 if "ref" in event:
-                    event["result"] = self.result(task, event["role"], event["ref"])
+                    # A pending writer waits for this snapshot and blocks new readers.
+                    # Opening a second connection here would make both wait.
+                    event["result"] = self._read_result(db, task, event["role"], event["ref"])
                 events.append(event)
             if not events or previous != row[1] or events[-1]["state_hash"] != digest(json.loads(row[0])):
                 raise ValueError("Checkpoint mismatch")

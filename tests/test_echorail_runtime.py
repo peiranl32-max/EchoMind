@@ -1,12 +1,14 @@
 """Faults at durable boundaries, policy enforcement and pure replay."""
 import json
+import sqlite3
+from contextlib import contextmanager
 from dataclasses import replace
 from threading import Event
 
 import pytest
 
 from echorail.applications import support
-from echorail.journal import TaskBusy
+from echorail.journal import TaskBusy, digest
 from echorail.models import from_messages
 from echorail.replay import compare, replay
 from echorail.runtime import Application, Decision, Policy, Role, Runtime, Tool
@@ -106,6 +108,41 @@ def test_receipt_replay_and_version_comparison_are_read_only(tmp_path):
         db.execute("UPDATE rail_results SET payload='{}'")
     with pytest.raises(ValueError, match="digest"):
         replay(files[-1], "x")
+
+
+def test_trace_reads_receipts_while_another_task_is_committing(tmp_path, monkeypatch):
+    rt = Runtime(tmp_path / "shared.sqlite3", _app(_one_read, lambda args, _: args))
+    rt.start("first", {})
+    connect = rt.store.connect
+    blocked = []
+
+    with connect() as writer:
+        writer.execute("PRAGMA busy_timeout=0")
+        writer.execute("INSERT INTO rail_results VALUES(?,?,?,?)", ("other", "worker", digest({}), "{}"))
+
+        def queue_commit(sql):
+            # The checkpoint SELECT already holds a read lock. A pending commit
+            # now prevents new readers, but the current snapshot can still read.
+            if "FROM rail_events" in sql and not blocked:
+                try:
+                    writer.commit()
+                except sqlite3.OperationalError as exc:
+                    blocked.append(exc.sqlite_errorcode)
+
+        @contextmanager
+        def reader():
+            with connect() as db:
+                db.execute("PRAGMA busy_timeout=0")
+                db.set_trace_callback(queue_commit)
+                yield db
+
+        monkeypatch.setattr(rt.store, "connect", reader)
+        events = rt.trace("first")
+        assert blocked == [sqlite3.SQLITE_BUSY]
+        assert [e["result"] for e in events if "ref" in e] == [{"n": 1}]
+        writer.commit()
+
+    assert rt.store.result("other", "worker", digest({})) == {}
 
 
 def test_crash_after_saved_decision_does_not_reissue_model(tmp_path, monkeypatch):
