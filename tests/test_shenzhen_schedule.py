@@ -46,7 +46,7 @@ def test_public_schedule_filters_and_keeps_only_published_display_fields(monkeyp
     (request,) = requests
     assert request.method == "POST"
     assert str(request.url) == "https://www.szszyy.cn/Ajax/AjaxData.aspx"
-    assert request.headers["user-agent"] == "EchoMind/0.1 (+https://github.com/peiranl32-max/EchoMind)"
+    assert request.headers["user-agent"] == "EchoRail/0.1 (+https://github.com/peiranl32-max/echorail)"
     assert parse_qs(request.content.decode("ascii"), keep_blank_values=True) == {
         "action": ["GetSchedule"], "ks": ["口腔科"], "ys": [""],
     }

@@ -8,7 +8,7 @@
 
 本分支的 Compose 通过 `ECHORAIL_DIR=/rail` 启用[改期执行与恢复](echorail.md)，本地执行日志保存在独立的 `booking-rail` 卷中。预约事实和余量由 Redis 事务决定。部署后可查看 `/health` 的 `harness` 字段。改期响应的 `harness` 摘要包含状态、步数、派发次数、核对次数及是否复用了已完成的变更。
 
-在 EchoMind 仓库根目录运行。Compose 会构建挂号服务依赖镜像，启动独立的 Redis 和 ChromaDB，并从当前项目加载挂号源码。首次构建需要访问镜像和 Python 包仓库，无需模型密钥。
+在 [echorail](https://github.com/peiranl32-max/echorail) 仓库根目录运行。Compose 会构建挂号服务依赖镜像，启动独立的 Redis 和 ChromaDB，并从当前项目加载挂号源码。首次构建需要访问镜像和 Python 包仓库，无需模型密钥。
 
 ```powershell
 docker compose --env-file deployment/compose.defaults -f deployment/compose.hospital-demo.yml up --build -d --wait
