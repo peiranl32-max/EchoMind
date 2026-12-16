@@ -29,9 +29,11 @@ python -B -m echorail replay .echorail/run-01/tasks.sqlite3 move
 
 | 关注点 | 入口 |
 | --- | --- |
+| 真实模型决策 | [Qwen 实测与离线回放](docs/echorail-llm.md) · 最终配置业务场景 8/12，受控异常 12/12，保留全部失败 |
+| 持久化与故障恢复 | [Redis 与应用双进程重启](docs/echorail.md#redis-与应用进程重启) · [17 种独立故障组合](docs/echorail-faults.md) |
 | 故障注入与消融 | `python -B -m evaluation.echorail --repeat 3 --output rail-report.json` · [实验设计和结果](docs/echorail.md#五组对照) |
 | 审批、进程中断与回放 | [运行时契约和重启验收](docs/echorail.md) |
 | 预约网页 | [启动示例医院与浏览器验收](docs/README-hospital-demo.md) · [原挂号固定集和留出集](evaluation/hospital_eval.md) |
 | 持续集成 | [离线测试和集成浏览器验收配置](.github/workflows/offline-tests.yml) |
 
-以上命令使用模拟数据与确定性决策。实验展示特定故障下的执行行为，无法推断真实模型的回答质量或生产故障率。
+快速开始与五组消融使用确定性决策。另有本地 Qwen 在模拟业务上的实测，模型提出动作，宿主核验权限和回执。网页改期仍由按钮确认。这些小样本无法估计生产故障率。

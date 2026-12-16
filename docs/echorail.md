@@ -76,4 +76,26 @@ python -B -m evaluation.echorail --repeat 3 --output .echorail/ablation-01.json
 
 [子进程测试](../tests/test_echorail_restart.py)在模拟写入后直接退出，再重建宿主和业务对象，断言改期派发仅一次。它用文件模拟持久存储。[适配器测试](../tests/test_echorail_apps.py)覆盖双会话并发竞争、错单、过期修订与回执丢失。[接口测试](../tests/test_echorail_web.py)覆盖原改期按钮与 LangGraph、LangChain 引用渲染。[账单入口测试](../tests/test_echorail_chat.py)使用实际 ASGI 路由，跳过原付费服务生命周期。
 
-本机 Edge 运行 [Playwright 的离线子集](README-hospital-demo.md#验证)，通过日期追问、改期、关页再打开、抢号冲突及取消。Docker Desktop 引擎不可用，本次没有运行容器集成浏览器套件、真实 Redis 重启或远程 CI。未调用付费模型。
+最初的本机 Edge [Playwright 离线子集](README-hospital-demo.md#验证)覆盖日期追问、改期、关页再打开、抢号冲突及取消。随后 GitHub 上的 [8736a40 容器验收](https://github.com/peiranl32-max/echorail/actions/runs/49775341848)通过了 829 项离线测试、9 条浏览器流程和路由回放，浏览器流程没有发起模型请求。
+
+在 `8736a40` 基础上追加三组验证。[本地 Qwen 模型实测](echorail-llm.md)与[独立故障矩阵](echorail-faults.md)各有单独的评测口径。开发工作树在断网 Linux 容器内用 Python 3.12.15 运行完整测试和旧意图预测回放，861 项通过，108 条 ChromaDB 弃用警告。测试包含真实 Redis 重启和四组 Qwen 决策的断网回放。回放通过表示记录可以复现，包含已知的业务失败。
+
+## Redis 与应用进程重启
+
+[集成测试](../tests/test_echorail_redis_restart.py)在每项测试中创建独立数据目录、仅监听回环的 Redis 服务和 SQLite 任务库。用 `RailBooking.reschedule` 模拟提交同一按钮请求。应用子进程在指定位置直接退出，Redis 进程随后被强制终止。新 Redis 从 AOF 恢复，核验运行 ID 已变和业务状态一致后，另启应用进程提交同一请求。
+
+| 中断点 | 实测恢复行为 | 最终状态 |
+| --- | --- | --- |
+| SQLite 已记录派发，Redis 尚未提交 | 核对一次，按相同幂等键补发一次 | 预约修订 0 → 1，新增一次改期 |
+| Redis 已提交，SQLite 尚未写入回执 | 核对一次，复用既有结果，无第二次写入 | 预约修订 0 → 1，新增一次改期 |
+
+两项都验证了 09:00 余量 1 → 0、10:30 余量 1 → 2。再次提交原请求时，历史、库存和执行轨迹均不变。本地使用 Redis 8.0.2，开启 AOF 且每次提交刷盘，关闭 RDB 快照。只覆盖进程被终止和同盘恢复，未模拟整机断电、磁盘丢失、主从切换或多主机故障。此处直接调用按钮处理类，浏览器验收单独执行。
+
+在 Linux 或使用 Docker Desktop 的 PowerShell 中，从仓库根目录运行以下命令。镜像构建需要下载依赖，测试容器没有外网，不接入已有 Redis 或业务卷。
+
+```sh
+docker build -f .github/Dockerfile.offline-tests -t echorail-offline .
+docker run --rm --network none --mount "type=bind,source=${PWD},target=/project,readonly" echorail-offline python -B -m pytest -vv -p no:cacheprovider tests/test_echorail_redis_restart.py
+```
+
+去掉第二行镜像名后的命令即可运行全量测试及意图回放。普通环境缺少 POSIX 版 `redis-server` 时这两项明确跳过。离线 CI 镜像设置 `ECHORAIL_REQUIRE_REDIS=1`，服务端缺失会导致测试失败。
