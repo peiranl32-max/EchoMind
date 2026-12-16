@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 388" width="900" height="388" role="img" aria-labelledby="title desc">
+  <title id="title">三种执行机制对模拟任务达标数的影响</title>
+  <desc id="desc">每组 120 项。按基础、仅候选筛选、仅读缓存、仅故障恢复、全部开启排列，Qwen 分别达标 7、48、7、10、72 项，DeepSeek 分别达标 74、78、74、110、114 项。</desc>
+  <style>
+    text { font-family: system-ui, "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif; fill: #162b43; font-size: 17px; font-variant-numeric: tabular-nums }
+    .head { font-size: 19px; font-weight: 700 }
+    .tick { fill: #4d6279; font-size: 14px; text-anchor: middle }
+    .score { font-weight: 650; text-anchor: end }
+    .q { fill: #3563cf }
+    .d { fill: #087b70 }
+  </style>
+  <rect width="900" height="388" fill="#f6f9fc" rx="14"/>
+  <g class="labels">
+    <text x="28" y="42" class="head">达标数 / 120</text>
+    <text x="195" y="42" class="head q">Qwen2.5-1.5B</text>
+    <text x="550" y="42" class="head d">DeepSeek Flash</text>
+  </g>
+  <rect x="12" y="310" width="876" height="60" rx="10" fill="#e5eef9"/>
+  <path d="M195 90v268 M315 90v268 M435 90v268 M550 90v268 M670 90v268 M790 90v268" stroke="#ccd9e6" stroke-dasharray="4 4"/>
+  <g class="tick">
+    <text class="tick" x="195" y="76">0</text><text class="tick" x="315" y="76">60</text><text class="tick" x="435" y="76">120</text>
+    <text class="tick" x="550" y="76">0</text><text class="tick" x="670" y="76">60</text><text class="tick" x="790" y="76">120</text>
+  </g>
+  <g transform="translate(0 116)">
+    <text x="28" y="6">自主组</text>
+    <rect class="q" x="195" y="-10" width="14" height="20" rx="4"/><text class="score" x="490" y="6">7</text>
+    <rect class="d" x="550" y="-10" width="148" height="20" rx="4"/><text class="score" x="852" y="6">74</text>
+  </g>
+  <g transform="translate(0 172)">
+    <text x="28" y="6">仅加候选筛选</text>
+    <rect class="q" x="195" y="-10" width="96" height="20" rx="4"/><text class="score" x="490" y="6">48</text>
+    <rect class="d" x="550" y="-10" width="156" height="20" rx="4"/><text class="score" x="852" y="6">78</text>
+  </g>
+  <g transform="translate(0 228)">
+    <text x="28" y="6">仅加读缓存</text>
+    <rect class="q" x="195" y="-10" width="14" height="20" rx="4"/><text class="score" x="490" y="6">7</text>
+    <rect class="d" x="550" y="-10" width="148" height="20" rx="4"/><text class="score" x="852" y="6">74</text>
+  </g>
+  <g transform="translate(0 284)">
+    <text x="28" y="6">仅加故障恢复</text>
+    <rect class="q" x="195" y="-10" width="20" height="20" rx="4"/><text class="score" x="490" y="6">10</text>
+    <rect class="d" x="550" y="-10" width="220" height="20" rx="4"/><text class="score" x="852" y="6">110</text>
+  </g>
+  <g transform="translate(0 340)">
+    <text x="28" y="6" font-weight="700">三项全开</text>
+    <rect class="q" x="195" y="-10" width="144" height="20" rx="4"/><text class="score" x="490" y="6">72</text>
+    <rect class="d" x="550" y="-10" width="228" height="20" rx="4"/><text class="score" x="852" y="6">114</text>
+  </g>
+</svg>
