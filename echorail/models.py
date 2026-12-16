@@ -1,8 +1,11 @@
-"""Strict bridge to EchoMind's Anthropic-compatible response shape.
+"""Strict bridges for Anthropic messages and JSON chat completions.
 
 Inject a synchronous function that owns client lifetime and request configuration.
 No keys, automatic retries or provider clients are created here.
 """
+import json
+from dataclasses import replace
+
 from .contracts import Decision
 
 
@@ -41,3 +44,53 @@ def from_messages(send, decode_answer):
                     pass
         raise InvalidOutput("invalid_protocol", usage)
     return model
+
+
+def _unique_fields(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Ambiguous decision")
+    return obj
+
+
+def from_json_chat(send, decode):
+    """One JSON decision per chat completion. Only the provider supplies usage.
+
+    The application decoder validates evidence for terminal answers. Proposed
+    tools and arguments still pass through the normal Runtime policy checks.
+    """
+    def model(context):
+        response = send(context)
+        raw = _get(response, "usage")
+        usage = {"input_tokens": _get(raw, "prompt_tokens"), "output_tokens": _get(raw, "completion_tokens")}
+        if any(type(n) is not int or n < 0 for n in usage.values()):
+            usage = {}
+        choices = _get(response, "choices")
+        if not isinstance(choices, list) or len(choices) != 1:
+            raise InvalidOutput("invalid_protocol", usage)
+        stop = _get(choices[0], "finish_reason")
+        if stop == "length":
+            raise InvalidOutput("max_tokens", usage)
+        message = _get(choices[0], "message")
+        text = _get(message, "content")
+        if (stop != "stop" or not isinstance(text, str) or _get(message, "tool_calls")
+                or _get(message, "function_call") or _get(message, "refusal")):
+            raise InvalidOutput("invalid_protocol", usage)
+        try:
+            proposal = json.loads(text, object_pairs_hook=_unique_fields, parse_constant=_invalid_number)
+            if not isinstance(proposal, dict):
+                raise ValueError
+            decision = decode(proposal, context)
+            if not isinstance(decision, Decision):
+                raise ValueError
+            decision.validate()
+        except InvalidOutput as exc:
+            raise InvalidOutput(exc.reason, usage) from None
+        except (ValueError, TypeError, KeyError, RecursionError):
+            raise InvalidOutput("invalid_protocol", usage) from None
+        return replace(decision, input_tokens=usage.get("input_tokens"), output_tokens=usage.get("output_tokens"))
+    return model
+
+
+def _invalid_number(value):
+    raise ValueError("Non-finite JSON number")

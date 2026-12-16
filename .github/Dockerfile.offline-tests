@@ -4,7 +4,8 @@ ENV ANONYMIZED_TELEMETRY=FALSE \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/project \
-    PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+    PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+    ECHORAIL_REQUIRE_REDIS=1
 
 COPY requirements/ /tmp/requirements/
 RUN pip install --no-cache-dir \
@@ -13,6 +14,11 @@ RUN pip install --no-cache-dir \
       -r /tmp/requirements/requirements-langgraph.txt \
       numpy==1.26.4 posthog==3.7.0 pytest==8.4.2 \
     && pip check
+
+# Integration tests start and kill their own loopback-only Redis processes.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends redis-server \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /project
 CMD ["sh", "-c", "python -m pytest -q -p no:cacheprovider tests deployment/test_manage.py && python -m evaluation.intent_benchmark"]
