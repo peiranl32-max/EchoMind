@@ -1,15 +1,15 @@
 # EchoRail
 
+EchoRail 是一个面向多步骤任务的智能体运行框架（Agent Harness）。它在调用工具前检查权限和审批状态，任务中断后先核对业务记录，再决定是否重试。
+
+项目用门诊改期、账单核对和电商退换货三个模拟场景验证这些机制。
+
 [![离线测试与浏览器验收](https://github.com/peiranl32-max/echorail/actions/workflows/offline-tests.yml/badge.svg?branch=main)](https://github.com/peiranl32-max/echorail/actions/workflows/offline-tests.yml)
 [快速开始](#快速开始) · [系统架构](#系统架构) · [跨模型实验](#跨模型实验) · [源码导读](docs/rail-recovery-walkthrough.md)
 
-**商户已退款 50 元，智能体却在保存回执前中断。重启后，还要再退一次吗？**
-
-EchoRail 是一个面向多步骤业务的智能体运行时（Agent Harness）。它在派发写操作前记录审批、参数和幂等键。重启后先核对业务账本，已生效就复用回执，结果不明则停止并保留现场。
-
-在 120 个模拟任务中，DeepSeek Flash 的基线达标 **74 项**，仅开启故障恢复后达标 **110 项**，三项机制全开后达标 **114 项**。新增的 40 项中，**36 项来自对预设超时或中断的恢复**，候选筛选净增 4 项，读缓存未改变达标数。[查看八组消融](docs/rail-ablation.md)
-
 ## 快速开始
+
+这个示例模拟一笔 50 元退款。商户已经完成退款，智能体却在保存回执前中断。开启恢复后，EchoRail 会先查询商户账本，确认退款是否生效。
 
 在仓库根目录用 Python 3.12 运行。示例使用固定决策和两个独立的 SQLite 数据库，只需标准库，无需密钥。
 
@@ -17,7 +17,7 @@ EchoRail 是一个面向多步骤业务的智能体运行时（Agent Harness）�
 python -B -m docs.examples.rail_refund
 ```
 
-每组都在模拟退款已经入账、本地回执尚未保存时中断一次。观察 `checks`（核对次数）、`dispatches`（退款派发次数）和 `refunds`（账本退款笔数）。
+对比三种情况下的 `checks`（核对次数）、`dispatches`（退款派发次数）和 `refunds`（账本退款笔数）。
 
 | 条件 | 任务状态 | 核对次数 | 退款派发 / 入账 |
 | --- | --- | ---: | ---: |
@@ -56,10 +56,10 @@ flowchart TD
 | DeepSeek Flash | 74 | 78 | 74 | **110** | **114** |
 | Qwen2.5-1.5B 本地量化 | 7 | **48** | 7 | 10 | **72** |
 
-- **DeepSeek** 在未注入超时或中断的 84 题中从 74 题增至 78 题，9 题改善、5 题退步。总增益受预设故障比例影响。
+- **DeepSeek** 净增的 40 项中，36 项来自故障恢复，候选筛选净增 4 项，读缓存未改变达标数。未注入超时或中断的 84 项中，9 项改善、5 项退步。总增益受预设故障比例影响。
 - **Qwen** 仅开启恢复时只有 8 题走到故障点。候选筛选改变了模型能走到哪一步，两个机制的增益不能直接相加。
 
-[实验设计与原始记录](docs/rail-comparison.md) · [消融图](docs/assets/ablation.svg) · [单变量复算与失败分析](docs/rail-ablation.md)
+[实验设计与原始记录](docs/rail-comparison.md) · [消融图](docs/assets/ablation.svg) · [八组消融复算与失败分析](docs/rail-ablation.md)
 
 ### 外部流程中的回执丢失
 
